@@ -3,7 +3,8 @@ import { useSettings } from './settings';
 
 type Mode = 'dark' | 'light';
 
-// Dark: moss and deep forest green. Light: cream, vibrant sky blue and coral.
+export type Colors = typeof dark;
+
 const dark = {
   mode: 'dark' as Mode,
   page: '#0F1B14',
@@ -37,9 +38,19 @@ const dark = {
   inverseSurface: '#F3F1E8',
   inverseOnSurface: '#0F1B14',
   shadow: '#000000',
+  accent: '#FF8A3D',
+  onAccent: '#2B1100',
+  accentLedge: '#B8500F',
+  accentGlow: 'rgba(255,138,61,0.30)',
+  tonal: '#22332A',
+  tonalEdge: '#34483B',
+  tonalLedge: '#0A140E',
+  teal: '#5FE3C9',
+  tealSoft: 'rgba(95,227,201,0.14)',
+  tealEdge: 'rgba(95,227,201,0.55)',
+  panel: '#16251B',
+  panelEdge: 'rgba(255,255,255,0.14)',
 };
-
-export type Colors = typeof dark;
 
 const light: Colors = {
   mode: 'light',
@@ -62,18 +73,30 @@ const light: Colors = {
   ink: '#1B2A33',
   onSheet: '#1B2A33',
   onSheetVariant: '#4B5F6B',
-  outline: '#7A8C97',
+  outline: '#566975',
   primary: '#33AEEA',
   onPrimary: '#082433',
   primaryEdge: 'rgba(8,36,51,0.25)',
   primaryGlow: 'rgba(51,174,234,0.32)',
   pin: '#FF6B4A',
   onPin: '#2A0F08',
-  link: '#0A6EA8',
+  link: '#075F8A',
   error: '#B3261E',
   inverseSurface: '#1B2A33',
   inverseOnSurface: '#FBF6EA',
   shadow: '#000000',
+  accent: '#F26B1D',
+  onAccent: '#2B1100',
+  accentLedge: '#B84C0B',
+  accentGlow: 'rgba(242,107,29,0.28)',
+  tonal: '#E3EEF2',
+  tonalEdge: '#B9CFD8',
+  tonalLedge: '#9FB8C3',
+  teal: '#0B7A75',
+  tealSoft: 'rgba(11,122,117,0.12)',
+  tealEdge: 'rgba(11,122,117,0.5)',
+  panel: '#FFFFFF',
+  panelEdge: '#D9E3E8',
 };
 
 // Screens that sit on a photo (the sign-in) stay dark in both modes so their text stays readable.

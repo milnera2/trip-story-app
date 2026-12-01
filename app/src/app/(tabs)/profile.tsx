@@ -14,6 +14,7 @@ import { supabase } from '../../supabase';
 import { useTrips } from '../../store';
 import { useColors } from '../../theme';
 
+const half = { flexGrow: 1, flexBasis: '45%' } as const;
 const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } as const;
 const username = /^[a-z0-9_]{3,24}$/;
 
@@ -136,10 +137,10 @@ export default function ProfileTab() {
                 </View>
               </View>
               <View style={row}>
-                <ActionButton label={profile.avatar_url ? 'Change photo' : 'Add a photo'} icon="photo-camera" variant="glass" busy={busy === 'photo'} disabled={!!busy} onPress={() => void changePhoto(false)} />
-                <ActionButton label="Choose a character" icon="pets" variant="glass" disabled={!!busy} onPress={() => { setEditing(false); setPicking(true); setNotice(''); }} />
-                {profile.avatar_url ? <ActionButton label="Use initials" icon="abc" variant="glass" disabled={!!busy} onPress={() => void changePhoto(true)} /> : null}
-                {!editing && !picking && <ActionButton label="Edit profile" icon="edit" variant="glass" disabled={!!busy} onPress={() => {
+                <ActionButton label={profile.avatar_url ? 'Change photo' : 'Add a photo'} icon="photo-camera" variant="glass" busy={busy === 'photo'} small style={half} disabled={!!busy} onPress={() => void changePhoto(false)} />
+                <ActionButton label="Character" icon="pets" variant="glass" small style={half} disabled={!!busy} onPress={() => { setEditing(false); setPicking(true); setNotice(''); }} />
+                {profile.avatar_url ? <ActionButton label="Use initials" icon="abc" variant="glass" small style={half} disabled={!!busy} onPress={() => void changePhoto(true)} /> : null}
+                {!editing && !picking && <ActionButton label="Edit profile" icon="edit" variant="glass" small style={half} disabled={!!busy} onPress={() => {
                   setName(profile.name);
                   setHandle(profile.handle);
                   setNotice('');

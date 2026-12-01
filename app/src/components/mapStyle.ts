@@ -143,3 +143,4 @@ export function paintMap(m: maplibregl.Map, mode: 'dark' | 'light', pin: string)
   paint('me-acc-fill', 'fill-color', pin);
   m.setSky(k.sky as maplibregl.SkySpecification);
 }
+

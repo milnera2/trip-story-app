@@ -1,14 +1,13 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { useSession } from '../../auth';
-import { Glass } from '../../components/Glass';
 import { TAB_BAR_HEIGHT } from '../../components/TabBar';
 import { TripMap } from '../../components/TripMap';
-import { ActionButton, Avatar, Body } from '../../components/ui';
+import { ActionButton, Avatar, Panel, Stat, TileButton } from '../../components/ui';
 import { PERSON_COLORS } from '../../geo';
 import { categoryIcon } from '../../categories';
 import { dayNumber, plural } from '../../format';
@@ -34,6 +33,12 @@ export default function MapTab() {
     return () => { current = false; };
   }, [meId, refreshMembers]));
   const [cardHeight, setCardHeight] = useState(110);
+  const [open, setOpen] = useState(true);
+  const [recording, setRecording] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const stopTrip = () => { setRecording(false); setPaused(false); };
+  // Another trip means a fresh start: never keep saving points to the wrong one.
+  useEffect(stopTrip, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mapStops = useMemo(() => stops.map(({ id, lat, lng, title, category }) => ({ id, lat, lng, title, category })), [stops]);
   const people = useMemo(() => {
@@ -48,7 +53,7 @@ export default function MapTab() {
   const shown = stops.find((s) => s.id === selectedStopId) ?? stops[stops.length - 1];
   const bottomInset = TAB_BAR_HEIGHT + insets.bottom + (active ? cardHeight + 22 : 12);
   const controlsTop = insets.top + 70;
-  const topInset = insets.top + 190;
+  const topInset = insets.top + 150;
 
   const addStop = (lat?: number, lng?: number) =>
     router.push({ pathname: '/add-stop', params: { tripId: active?.id, ...(lat !== undefined ? { lat: String(lat), lng: String(lng) } : {}) } });
@@ -63,87 +68,102 @@ export default function MapTab() {
         people={people}
         tracks={tracks}
         onRecord={active ? recordPoint : undefined}
+        recording={recording && !paused}
+        onNewTrip={() => router.push('/new-trip')}
         controlsTop={controlsTop}
         topInset={topInset}
         bottomInset={bottomInset}
       />
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 12, left: 16, right: 16, alignItems: 'flex-start' }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 12, left: 16, right: 16, alignItems: 'center' }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={active ? `Switch trip. Showing ${active.title}` : 'Start a trip'}
           onPress={() => router.push(active ? '/switch-trip' : '/new-trip')}
         >
-          <Glass radius={26}>
-            <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: active ? 18 : 14, paddingRight: active ? 12 : 18, maxWidth: 300 }}>
-              {active ? null : <MaterialIcons name="add" size={24} color={c.link} />}
-              <Text numberOfLines={1} style={{ color: c.ink, fontFamily: fonts.wordmark, fontSize: 22, flexShrink: 1 }}>
-                {active ? active.title : 'Start a trip'}
-              </Text>
-              {active ? <MaterialIcons name="expand-more" size={24} color={c.link} /> : null}
-            </View>
-          </Glass>
+          <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: active ? 16 : 12, paddingRight: 16, maxWidth: 300, borderRadius: 16, backgroundColor: c.panel, borderWidth: 1, borderColor: c.panelEdge, borderBottomWidth: 3, borderBottomColor: c.tonalLedge, boxShadow: '0 10px 24px rgba(0,0,0,0.4)' } as object}>
+            {active ? null : <MaterialIcons name="add" size={24} color={c.accent} />}
+            <Text numberOfLines={1} style={{ color: c.ink, fontFamily: fonts.wordmark, fontSize: 22, flexShrink: 1 }}>
+              {active ? active.title : 'Start a trip'}
+            </Text>
+            {active ? <MaterialIcons name="keyboard-arrow-down" size={26} color={c.teal} /> : null}
+          </View>
         </Pressable>
       </View>
 
       {active ? (
         <View
           pointerEvents="box-none"
-          style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + TAB_BAR_HEIGHT + 10, alignItems: 'center' }}
+          style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + TAB_BAR_HEIGHT + 16, alignItems: 'center' }}
         >
           <Animated.View
             entering={FadeInDown.delay(300).duration(500).reduceMotion(ReduceMotion.System)}
             onLayout={(e) => setCardHeight(e.nativeEvent.layout.height)}
-            style={{ width: '100%', maxWidth: 380 }}
+            style={{ width: '100%', maxWidth: 340 }}
           >
-            <Glass pad={10} radius={20}>
+            <Panel>
               <View style={{ gap: 8 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} accessibilityRole="header" style={{ color: c.ink, fontFamily: fonts.wordmark, fontSize: 23 }}>
-                      {active.title}
-                    </Text>
-                    <Body dim>
-                      Day {dayNumber(active.start_date)} · {plural(stops.length, 'stop')}
-                    </Body>
-                  </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={open ? 'Close trip card' : 'Open trip card'}
+                  onPress={() => setOpen((o) => !o)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                >
+                  <Text numberOfLines={1} accessibilityRole="header" style={{ flex: 1, color: c.ink, fontFamily: fonts.wordmark, fontSize: 21 }}>
+                    {active.title}
+                  </Text>
                   <View accessibilityLabel={`${plural(people.length, 'traveler')} on this trip`} style={{ flexDirection: 'row' }}>
                     {people.slice(0, 4).map((p, i) => (
                       <View key={p.id} style={{ marginLeft: i === 0 ? 0 : -10 }}>
-                        <Avatar name={p.name} size={30} url={p.avatar} ring={p.color} />
+                        <Avatar name={p.name} size={26} url={p.avatar} ring={p.color} />
                       </View>
                     ))}
                   </View>
-                  <ActionButton label="Invite" icon="person-add" variant="glass" small onPress={() => router.push({ pathname: '/trip/[id]', params: { id: active.id, invite: '1' } })} />
+                  <MaterialIcons name={open ? 'keyboard-arrow-down' : 'keyboard-arrow-up'} size={26} color={c.onSheetVariant} />
+                </Pressable>
+                {open ? (<>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Stat value={dayNumber(active.start_date)} label="Day" />
+                  <Stat value={stops.length} label={stops.length === 1 ? 'Stop' : 'Stops'} />
+                  <Stat value={people.length} label={people.length === 1 ? 'Traveler' : 'Travelers'} />
                 </View>
                 {shown ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <MaterialIcons name={categoryIcon(shown.category)} size={22} color={c.link} />
+                    <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: c.tealSoft, borderWidth: 1, borderColor: c.tealEdge }}>
+                      <MaterialIcons name={categoryIcon(shown.category)} size={20} color={c.teal} />
+                    </View>
                     <View style={{ flex: 1 }}>
                       <Text numberOfLines={1} style={{ color: c.ink, fontFamily: fonts.label, fontSize: 16 }}>
                         {shown.title}
                       </Text>
-                      {shown.note ? (
-                        <Text numberOfLines={1} style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 14 }}>
-                          {shown.note}
-                        </Text>
-                      ) : null}
+                      <Text numberOfLines={1} style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 14 }}>
+                        {shown.note || 'Latest stop'}
+                      </Text>
                     </View>
                   </View>
-                ) : null}
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <ActionButton label="Add stop" icon="add-location-alt" small onPress={() => addStop()} style={{ flex: 1.2 }} />
-                  <ActionButton
-                    label="Timeline"
-                    small
-                    icon="timeline"
-                    variant="glass"
-                    onPress={() => router.push({ pathname: '/trip/[id]', params: { id: active.id } })}
-                    style={{ flex: 1 }}
-                  />
+                ) : (
+                  <View style={{ padding: 8, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.tonalEdge }}>
+                    <Text style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 13, lineHeight: 17 }}>No stops yet. Add one, or press and hold the map.</Text>
+                  </View>
+                )}
+                </>) : null}
+                {recording ? (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <ActionButton variant="glass" label={paused ? 'Resume' : 'Pause'} icon={paused ? 'play-arrow' : 'pause'} onPress={() => setPaused((p) => !p)} style={{ flex: 1, minHeight: 48 }} />
+                    <ActionButton variant="stop" label="Stop" icon="stop" onPress={stopTrip} style={{ flex: 1, minHeight: 48 }} />
+                  </View>
+                ) : (
+                  <ActionButton variant="go" label="Start your trip" icon="play-arrow" onPress={() => { setPaused(false); setRecording(true); }} style={{ minHeight: 52 }} />
+                )}
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start', paddingBottom: 4 }}>
+                  <ActionButton label="Add stop" icon="add-location-alt" onPress={() => addStop()} style={{ flex: 1, minHeight: 48 }} />
+                  {open ? (<>
+                  <TileButton height={48} width={50} label="Timeline" icon="timeline" onPress={() => router.push({ pathname: '/trip/[id]', params: { id: active.id } })} />
+                  <TileButton height={48} width={50} label="Invite" icon="person-add" onPress={() => router.push({ pathname: '/trip/[id]', params: { id: active.id, invite: '1' } })} />
+                  </>) : null}
                 </View>
               </View>
-            </Glass>
+            </Panel>
           </Animated.View>
         </View>
       ) : null}

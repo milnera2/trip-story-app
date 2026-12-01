@@ -34,7 +34,7 @@ export default function NewTrip() {
   };
 
   return (
-    <Sheet title="New trip" onClose={() => leave()}>
+    <Sheet center title="Name your trip" onClose={() => leave()}>
       <Field label="Trip name" value={title} onChangeText={setTitle} autoCapitalize="words" returnKeyType="next" />
       <Field label="Route or place (optional)" value={subtitle} onChangeText={setSubtitle} autoCapitalize="sentences" returnKeyType="done" onSubmitEditing={save} />
       {error ? (
@@ -42,7 +42,7 @@ export default function NewTrip() {
           {error}
         </Text>
       ) : null}
-      <ActionButton label="Start trip" icon="flag" busy={saving} onPress={save} />
+      <ActionButton label="Create trip" icon="flag" busy={saving} onPress={save} />
     </Sheet>
   );
 }

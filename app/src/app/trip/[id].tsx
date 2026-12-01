@@ -3,7 +3,6 @@ import { useLeave } from '../../leave';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { tripLink } from '../../tripLinks';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../../auth';
@@ -14,6 +13,7 @@ import { ActionButton, Avatar, Body, Heading } from '../../components/ui';
 import { categoryIcon } from '../../categories';
 import { dateOf, dayOf, plural, range, timeOf } from '../../format';
 import { signedUrls } from '../../media';
+import { tripLink } from '../../tripLinks';
 import { Video } from '../../components/Video';
 import { supabase } from '../../supabase';
 import { useTrips } from '../../store';
@@ -187,7 +187,7 @@ export default function TripDetail() {
               <View style={{ gap: 18 }}>
                 {list.map((s) => (
                   <View key={s.id} style={{ flexDirection: 'row', gap: 12 }}>
-                    <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: c.chipOn, borderWidth: 1, borderColor: c.primary }}>
+                    <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: c.tealSoft, borderWidth: 1, borderColor: c.tealEdge }}>
                       <MaterialIcons name={categoryIcon(s.category)} size={20} color={c.link} />
                     </View>
                     <View style={{ flex: 1, gap: 4 }}>

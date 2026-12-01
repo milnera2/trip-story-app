@@ -8,6 +8,10 @@ export type TripMapProps = {
   people?: MapPerson[];
   tracks?: Record<string, MapTrack>;
   onRecord?: (lat: number, lng: number) => void;
+  // True while the Record button is on; the button lives in the trip card.
+  recording?: boolean;
+  // Start another trip without leaving the map.
+  onNewTrip?: () => void;
   stops: MapStop[];
   selectedId?: string | null;
   onSelect?: (id: string) => void;

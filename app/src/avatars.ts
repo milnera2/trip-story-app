@@ -18,3 +18,4 @@ export async function uploadAvatar(userId: string, uri: string, mimeType?: strin
   }
   return url;
 }
+

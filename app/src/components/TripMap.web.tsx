@@ -9,6 +9,7 @@ import { smooth } from '../geo';
 import { characterImage } from '../characterImage';
 import { parseAvatar } from '../characters';
 import { useAvatarImage } from '../useAvatarImage';
+import { TileButton } from './ui';
 import { paintMap, style } from './mapStyle';
 import type { MapStop, TripMapProps } from './TripMap.types';
 
@@ -17,10 +18,11 @@ export type { MapStop, TripMapProps } from './TripMap.types';
 const css = `
 .maplibregl-ctrl-attrib{background:var(--wt-glass)!important;color:var(--wt-ink)!important;border-radius:10px;font:11px Barlow,sans-serif}
 .maplibregl-ctrl-attrib a{color:var(--wt-link)!important}
+.maplibregl-ctrl-attrib:not([open]) .maplibregl-ctrl-attrib-inner{display:none}
 .maplibregl-canvas{outline:none}
 .wt-pin{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
   font:600 16px 'BarlowSemiCondensed_600SemiBold',Barlow,sans-serif;color:var(--wt-ink);
-  background:var(--wt-glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  background:var(--wt-glass);
   border:1px solid var(--wt-edge);
   box-shadow:0 10px 18px rgba(0,0,0,.35),0 2px 4px rgba(0,0,0,.3);transition:transform .2s ease,background .2s ease}
 .wt-pin:hover{transform:translateY(-2px)}
@@ -66,7 +68,7 @@ function circle([lng, lat]: [number, number], radius: number) {
 const emptyLine = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } } as const;
 type Status = 'off' | 'wait' | 'on' | 'blocked';
 
-export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop, topInset, bottomInset, people, tracks, onRecord }: TripMapProps) {
+export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop, topInset, bottomInset, people, tracks, onRecord, recording = false, onNewTrip }: TripMapProps) {
   const c = useColors();
   const settings = useSettings();
   const host = useRef<HTMLDivElement>(null);
@@ -76,7 +78,6 @@ export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop,
   const [status, setStatus] = useState<Status>('off');
   const [following, setFollowing] = useState(false);
   const [hint, setHint] = useState('');
-  const [recording, setRecording] = useState(false);
   const crew = useRef<Map<string, maplibregl.Marker>>(new Map());
   // Latest props for handlers that were attached once.
   const live = useRef({ stops, onSelect, onLongPress, topInset, bottomInset, settings, mode: c.mode, pin: c.pin, onRecord, recording, people, tracks });
@@ -220,7 +221,7 @@ export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop,
     const duration = animate && !reduced() ? 2400 : 0;
     const { topDown } = live.current.settings;
     if (list.length === 0) {
-      m.easeTo({ center: [-35, 22], zoom: 1.4, pitch: 0, bearing: 0, duration, padding: { top, bottom, left: 0, right: 0 } });
+      m.easeTo({ center: [-35, 22], zoom: 1, pitch: 0, bearing: 0, duration, padding: { top, bottom, left: 0, right: 0 } });
     } else if (list.length === 1) {
       m.easeTo({ center: [list[0].lng, list[0].lat], zoom: 9.5, pitch: topDown ? 0 : 62, bearing: topDown ? 0 : -25, duration, padding: { top, bottom, left: 0, right: 0 } });
     } else {
@@ -361,6 +362,15 @@ export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop,
       canvasContextAttributes: { antialias: true },
     });
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
+    // Start the credits collapsed so the open box never covers the trip button on a phone.
+    const collapseCredits = () => {
+      const box = m.getContainer().querySelector('.maplibregl-ctrl-attrib');
+      box?.classList.remove('maplibregl-compact-show');
+      box?.removeAttribute('open');
+    };
+    collapseCredits();
+    m.once('load', collapseCredits);
+    m.once('idle', collapseCredits);
     map.current = m;
     m.on('error', (e) => console.warn('map:', e.error?.message ?? e));
     if (__DEV__) (window as unknown as { __map: maplibregl.Map }).__map = m;
@@ -498,6 +508,12 @@ export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Recording needs your position, so start finding you if that has not happened yet.
+  useEffect(() => {
+    if (!recording) return;
+    me.current.lastSaved = null;
+    if (status !== 'on' && status !== 'wait') startLocationWatch(true);
+  }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(applySettings, [settings, recording]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(updateOwnMarker, [people]);
   useEffect(drawCrew, [people, tracks]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -517,6 +533,12 @@ export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop,
     frame(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  // The trip card opens, closes and gets measured after the map loads: keep the world clear of it.
+  useEffect(() => {
+    frame(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bottomInset, topInset]);
 
   useEffect(() => {
     markers.current.forEach((k) => {
@@ -549,6 +571,7 @@ export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop,
 
   const ownAvatar = useAvatarImage(people?.find((person) => person.me)?.avatar);
   const label = { off: 'Find me', wait: 'Locating…', on: following ? 'Following you' : 'Follow me', blocked: 'Try again' }[status];
+  const short = { off: 'Find me', wait: 'Locating', on: following ? 'Following' : 'Follow', blocked: 'Retry' }[status];
   const icon = { off: 'my-location', wait: 'sync', on: following ? 'navigation' : 'near-me', blocked: 'location-off' }[status] as 'my-location';
   // Pin where you stand if the player is on the map, otherwise the middle of the screen.
   const dropPin = () => {
@@ -563,65 +586,24 @@ export function TripMap({ stops, selectedId, onSelect, onLongPress, controlsTop,
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <div ref={host} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: '#050B18' }} />
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: controlsTop ?? 12, left: 16, right: 16, gap: 10, alignItems: 'flex-start' }}>
-        <View pointerEvents="box-none" style={{ gap: 10, alignItems: 'flex-start' }}>
-          <Pressable
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: controlsTop ?? 12, left: 16, right: 16, gap: 8, alignItems: 'center' }}>
+        <View pointerEvents="box-none" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+          <TileButton
+            label={short}
+            a11y={label}
+            icon={icon}
+            tone={status === 'on' && following ? 'on' : 'tonal'}
             onPress={press}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            style={{
-              minHeight: 48,
-              paddingHorizontal: 18,
-              borderRadius: 24,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: status === 'on' && following ? c.primary : c.glassSolid,
-              borderWidth: 1,
-              borderColor: c.glassEdge,
-            }}
-          >
-            {ownAvatar.uri
-              ? <Image source={{ uri: ownAvatar.uri }} accessibilityIgnoresInvertColors resizeMode={ownAvatar.character ? 'contain' : 'cover'} style={{ width: 26, height: 26, borderRadius: 13 }} />
-              : <MaterialIcons name={icon} size={22} color={status === 'on' && following ? c.onPrimary : c.ink} />}
-            <Text style={{ color: status === 'on' && following ? c.onPrimary : c.ink, fontFamily: fonts.label, fontSize: 16 }}>{label}</Text>
-          </Pressable>
-          <Pressable
+            lead={ownAvatar.uri ? <Image source={{ uri: ownAvatar.uri }} accessibilityIgnoresInvertColors resizeMode={ownAvatar.character ? 'contain' : 'cover'} style={{ width: 26, height: 26, borderRadius: 13 }} /> : undefined}
+          />
+          <TileButton
+            label={settings.topDown ? '3D view' : 'Top-down'}
+            a11y={settings.topDown ? 'Switch to 3D view' : 'Switch to top-down view'}
+            icon={settings.topDown ? 'terrain' : 'map'}
             onPress={switchView}
-            accessibilityRole="button"
-            accessibilityLabel={settings.topDown ? 'Switch to 3D view' : 'Switch to top-down view'}
-            style={{ minHeight: 48, paddingHorizontal: 18, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.glassSolid, borderWidth: 1, borderColor: c.glassEdge }}
-          >
-            <MaterialIcons name={settings.topDown ? 'terrain' : 'map'} size={22} color={c.ink} />
-            <Text style={{ color: c.ink, fontFamily: fonts.label, fontSize: 16 }}>
-              {settings.topDown ? '3D view' : 'Top-down'}
-            </Text>
-          </Pressable>
-          {status === 'on' && onRecord ? (
-            <Pressable
-              onPress={() => {
-                me.current.lastSaved = null;
-                setRecording((r) => !r);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={recording ? 'Stop recording' : 'Record trip'}
-              style={{ minHeight: 48, paddingHorizontal: 18, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: recording ? '#D93025' : c.glassSolid, borderWidth: 1, borderColor: c.glassEdge }}
-            >
-              <MaterialIcons name={recording ? 'stop' : 'fiber-manual-record'} size={22} color={recording ? '#fff' : '#D93025'} />
-              <Text style={{ color: recording ? '#fff' : c.ink, fontFamily: fonts.label, fontSize: 16 }}>{recording ? 'Recording' : 'Record trip'}</Text>
-            </Pressable>
-          ) : null}
-          {onLongPress ? (
-            <Pressable
-              onPress={dropPin}
-              accessibilityRole="button"
-              accessibilityLabel="Drop pin"
-              style={{ minHeight: 48, paddingHorizontal: 18, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.pin, borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' }}
-            >
-              <MaterialIcons name="add-location-alt" size={22} color={c.onPin} />
-              <Text style={{ color: c.onPin, fontFamily: fonts.label, fontSize: 16 }}>Drop pin</Text>
-            </Pressable>
-          ) : null}
+          />
+          {onNewTrip ? <TileButton label="New trip" icon="add-road" onPress={onNewTrip} /> : null}
+          {onLongPress ? <TileButton label="Drop pin" icon="add-location-alt" tone="accent" onPress={dropPin} /> : null}
         </View>
         {hint ? (
           <View style={{ maxWidth: 300, paddingVertical: 8, paddingLeft: 14, paddingRight: 6, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.glassSolid, borderWidth: 1, borderColor: c.glassEdge }}>

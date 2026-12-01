@@ -6,7 +6,7 @@ import { useTrips } from '../store';
 import { useSession } from '../auth';
 import { useColors } from '../theme';
 import type { Person } from '../database.types';
-import { ActionButton, Avatar, Body, Heading, TextArea } from './ui';
+import { ActionButton, Avatar, Body, Heading, SearchField, TextArea } from './ui';
 
 const reasons = ['Harassment', 'Spam', 'Impersonation', 'Other'] as const;
 const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const;
@@ -167,7 +167,7 @@ export function ProfilePeople() {
   return (
     <View style={{ gap: 12 }}>
       <Heading size={28}>People</Heading>
-      <TextArea label="Find someone by username" value={query} editable={!busy} onChangeText={(value) => { setQuery(value); setFound(null); choose(null); }} multiline={false} maxLength={80} autoCapitalize="none" autoCorrect={false} onSubmitEditing={() => void search()} style={{ color: c.ink, minHeight: 34, fontSize: 17 }} />
+      <SearchField label="Find someone by username" placeholder="Find someone by username" value={query} onChangeText={(value) => { setQuery(value); setFound(null); choose(null); }} onSubmit={() => void search()} />
       <View style={row}>
         <ActionButton label="Find people" icon="search" disabled={busy || !query.trim().replace(/^@/, '')} onPress={() => void search()} />
         {loadError && <ActionButton label="Retry connections" variant="glass" disabled={busy} onPress={() => void load()} />}
@@ -188,3 +188,4 @@ export function ProfilePeople() {
     </View>
   );
 }
+

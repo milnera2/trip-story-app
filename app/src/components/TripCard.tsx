@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { tripLink } from '../tripLinks';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSession } from '../auth';
 import { Glass } from './Glass';
@@ -10,9 +9,10 @@ import { ActionButton, Body, IconName } from './ui';
 import { plural, range } from '../format';
 import { supabase } from '../supabase';
 import { TripRow, useTrips } from '../store';
+import { tripLink } from '../tripLinks';
 import { fonts, useColors } from '../theme';
 
-// One trip in a list: tap to open, then Pin, Share or Delete on the right.
+// One trip in a list: tap the top to open it, then Pin, Share or Delete underneath.
 export function TripCard({ trip }: { trip: TripRow }) {
   const c = useColors();
   const router = useRouter();
@@ -22,6 +22,8 @@ export function TripCard({ trip }: { trip: TripRow }) {
   const [confirming, setConfirming] = useState(false);
   const isPinned = pinned.has(trip.id);
   const isOwner = session.status === 'signedIn' && session.user.id === trip.owner_id;
+  const isActive = trip.status === 'active';
+  const onMap = trip.id === active?.id;
 
   const share = async () => {
     await Clipboard.setStringAsync(tripLink('s', trip.share_token));
@@ -43,51 +45,61 @@ export function TripCard({ trip }: { trip: TripRow }) {
       onPress={onPress}
       style={({ pressed }) =>
         ({
+          flex: 1,
           minHeight: 44,
-          paddingHorizontal: 12,
-          borderRadius: 22,
+          paddingHorizontal: 8,
+          borderRadius: 12,
           flexDirection: 'row',
           alignItems: 'center',
+          justifyContent: 'center',
           gap: 6,
-          borderWidth: 1,
-          borderColor: on ? c.primary : c.glassEdge,
-          backgroundColor: on ? c.chipOn : c.chip,
+          borderWidth: 1.5,
+          borderColor: on ? c.tealEdge : c.tonalEdge,
+          backgroundColor: on ? c.tealSoft : c.tonal,
           transform: [{ scale: pressed ? 0.96 : 1 }],
           transitionProperty: 'transform, background-color, border-color',
           transitionDuration: '160ms',
         }) as object
       }
     >
-      <MaterialIcons name={icon} size={20} color={on ? c.link : c.onSheetVariant} />
-      <Text style={{ color: on ? c.link : c.onSheet, fontFamily: fonts.label, fontSize: 15 }}>{label}</Text>
+      <MaterialIcons name={icon} size={20} color={on ? c.teal : c.onSheetVariant} />
+      <Text numberOfLines={1} style={{ color: on ? c.teal : c.onSheet, fontFamily: fonts.label, fontSize: 15 }}>
+        {label}
+      </Text>
     </Pressable>
   );
 
   return (
-    <Glass pad={18}>
+    <Glass pad={14} radius={20}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${trip.title}, ${plural(trip.stop_count, 'stop')}`}
+        accessibilityLabel={`${trip.title}, ${plural(trip.stop_count, 'stop')}, ${onMap ? 'showing on the map' : isActive ? 'active' : 'completed'}`}
         onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.id } })}
-        style={{ gap: 4 }}
+        style={{ gap: 2, minHeight: 44 }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text numberOfLines={1} style={{ flexShrink: 1, color: c.ink, fontFamily: fonts.wordmark, fontSize: 26 }}>
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: c.ink, fontFamily: fonts.wordmark, fontSize: 23 }}>
             {trip.title}
           </Text>
-          {isPinned ? <MaterialIcons name="push-pin" size={20} color={c.link} /> : null}
+          {isPinned ? <MaterialIcons name="push-pin" size={18} color={c.link} /> : null}
+          <View style={{ flex: 1 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isActive ? c.accent : c.outline }} />
+            <Text style={{ color: isActive ? c.link : c.onSheetVariant, fontFamily: fonts.label, fontSize: 13 }}>{onMap ? 'On map' : isActive ? 'Active' : 'Done'}</Text>
+          </View>
         </View>
-        {trip.subtitle ? <Body dim>{trip.subtitle}</Body> : null}
-        <Body dim>
+        {trip.subtitle ? (
+          <Body dim style={{ fontSize: 15, lineHeight: 20 }}>
+            {trip.subtitle}
+          </Body>
+        ) : null}
+        <Body dim style={{ fontSize: 14, lineHeight: 20 }}>
           {range(trip.start_date, trip.end_date)} · {plural(trip.stop_count, 'stop')}
         </Body>
-        <Text style={{ color: trip.status === 'active' ? c.link : c.onSheetVariant, fontFamily: fonts.label, fontSize: 14, marginTop: 4 }}>
-          {trip.id === active?.id ? 'Showing on the map' : trip.status === 'active' ? 'Active' : 'Completed'}
-        </Text>
       </Pressable>
 
       {confirming ? (
-        <View style={{ marginTop: 12, gap: 10 }}>
+        <View style={{ marginTop: 10, gap: 10 }}>
           <Body>Delete this trip and all its stops? This cannot be undone.</Body>
           <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
             <ActionButton label="Keep trip" icon="close" variant="glass" small onPress={() => setConfirming(false)} />
@@ -95,7 +107,7 @@ export function TripCard({ trip }: { trip: TripRow }) {
           </View>
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           {action(isPinned ? 'Unpin' : 'Pin', 'push-pin', isPinned, () => togglePinned(trip.id))}
           {action('Share', 'share', false, share)}
           {isOwner ? action('Delete', 'delete', false, () => setConfirming(true)) : null}
@@ -106,7 +118,7 @@ export function TripCard({ trip }: { trip: TripRow }) {
           <Text accessibilityLiveRegion="polite" style={{ flexShrink: 1, color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 14, textAlign: 'right' }}>
             {note}
           </Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close message" onPress={() => setNote('')} hitSlop={8} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close message" onPress={() => setNote('')} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <MaterialIcons name="close" size={18} color={c.onSheetVariant} />
           </Pressable>
         </View>
