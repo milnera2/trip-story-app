@@ -1,7 +1,7 @@
 import { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleProp, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { fonts, useColors } from '../theme';
+import { fonts, useColors, useShape } from '../theme';
 import { useAvatarImage } from '../useAvatarImage';
 
 export type IconName = ComponentProps<typeof MaterialIcons>['name'];
@@ -17,14 +17,15 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-// Every button carries a word. Primary is the chunky orange block, glass (kept as the name) is the
-// tonal green one. Both sit on a hard "ledge" that squashes when pressed.
+// Every button carries a word. Primary is a solid accent button with a soft glow, glass (kept as the
+// name) is the quiet tonal one. Hover lifts, press settles. Corners follow the Corners setting.
 export function ActionButton({ label, onPress, icon, variant = 'primary', small, busy, disabled, style }: ButtonProps) {
   const c = useColors();
-  const solid = variant === 'go' ? { bg: '#2E9E4F', ledge: '#1B6B34', ink: '#FFFFFF' } : variant === 'stop' ? { bg: '#D93025', ledge: '#8F1C14', ink: '#FFFFFF' } : null;
+  const shape = useShape();
+  const solid = variant === 'go' ? { bg: '#2E9E4F', ink: '#FFFFFF' } : variant === 'stop' ? { bg: '#D93025', ink: '#FFFFFF' } : null;
   const primary = variant === 'primary' || !!solid;
   const ink = solid ? solid.ink : primary ? c.onAccent : c.ink;
-  const ledge = solid ? solid.ledge : primary ? c.accentLedge : c.tonalLedge;
+  const bg = solid ? solid.bg : primary ? c.accent : c.tonal;
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,37 +33,36 @@ export function ActionButton({ label, onPress, icon, variant = 'primary', small,
       accessibilityState={{ disabled: !!disabled || !!busy, busy: !!busy }}
       disabled={disabled || busy}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         {
           minHeight: small ? 44 : 54,
-          borderRadius: small ? 14 : 16,
-          paddingHorizontal: small ? 14 : 20,
+          borderRadius: shape.btn,
+          paddingHorizontal: small ? 16 : 22,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
           borderWidth: 1,
-          borderColor: primary ? ledge : c.tonalEdge,
-          borderTopColor: primary ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.12)',
-          backgroundColor: solid ? solid.bg : primary ? c.accent : c.tonal,
-          boxShadow: pressed ? `0 1px 0 ${ledge}` : solid ? `0 4px 0 ${ledge}` : primary ? `0 4px 0 ${ledge}, 0 12px 22px ${c.accentGlow}` : `0 4px 0 ${ledge}`,
-          transform: [{ translateY: pressed ? 3 : 0 }],
+          borderColor: primary ? 'rgba(255,255,255,0.18)' : c.tonalEdge,
+          backgroundColor: bg,
+          boxShadow: primary && !pressed ? `0 10px 22px ${solid ? 'rgba(0,0,0,0.25)' : c.accentGlow}` : '0 1px 2px rgba(0,0,0,0.12)',
+          transform: [{ translateY: pressed ? 1 : hovered ? -2 : 0 }, { scale: pressed ? 0.98 : 1 }],
           opacity: disabled ? 0.5 : 1,
           transitionProperty: 'transform, box-shadow, opacity',
-          transitionDuration: '90ms',
+          transitionDuration: '140ms',
         } as object,
         style,
       ]}
     >
       {busy ? <ActivityIndicator color={ink} /> : icon ? <MaterialIcons name={icon} size={small ? 20 : 22} color={ink} /> : null}
-      <Text maxFontSizeMultiplier={1.3} style={{ color: ink, fontFamily: fonts.label, fontSize: small ? 15 : 17, letterSpacing: 0.2 }}>
+      <Text maxFontSizeMultiplier={1.3} style={{ color: ink, fontFamily: fonts.label, fontSize: small ? 15 : 17, letterSpacing: 0.1 }}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
-// Icon over a short label, in a square block. For rails of map controls and the row under a card.
+// Icon over a short label, in a block. For rails of map controls and the row under a card.
 export function TileButton({ label, icon, onPress, tone = 'tonal', width = 64, height = 56, a11y, lead }: {
   label: string;
   icon: IconName;
@@ -74,37 +74,39 @@ export function TileButton({ label, icon, onPress, tone = 'tonal', width = 64, h
   lead?: ReactNode;
 }) {
   const c = useColors();
+  const shape = useShape();
   const look = {
-    tonal: { bg: c.tonal, edge: c.tonalEdge, ledge: c.tonalLedge, ink: c.ink },
-    accent: { bg: c.accent, edge: c.accentLedge, ledge: c.accentLedge, ink: c.onAccent },
-    danger: { bg: '#D93025', edge: '#8F1C14', ledge: '#8F1C14', ink: '#FFFFFF' },
-    go: { bg: '#2E9E4F', edge: '#1B6B34', ledge: '#1B6B34', ink: '#FFFFFF' },
-    on: { bg: c.teal, edge: c.tealEdge, ledge: c.tonalLedge, ink: '#06231D' },
+    tonal: { bg: c.glassSolid, edge: c.glassEdge, ink: c.ink },
+    accent: { bg: c.accent, edge: 'rgba(255,255,255,0.2)', ink: c.onAccent },
+    danger: { bg: '#D93025', edge: 'rgba(255,255,255,0.2)', ink: '#FFFFFF' },
+    go: { bg: '#2E9E4F', edge: 'rgba(255,255,255,0.2)', ink: '#FFFFFF' },
+    on: { bg: c.teal, edge: c.tealEdge, ink: '#06231D' },
   }[tone];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y ?? label}
       onPress={onPress}
-      style={({ pressed }) => ({
-        width,
-        minHeight: height,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 2,
-        borderWidth: 1,
-        borderColor: look.edge,
-        borderTopColor: 'rgba(255,255,255,0.25)',
-        backgroundColor: look.bg,
-        boxShadow: pressed ? `0 1px 0 ${look.ledge}` : `0 4px 0 ${look.ledge}, 0 8px 16px rgba(0,0,0,0.25)`,
-        transform: [{ translateY: pressed ? 3 : 0 }],
-        transitionProperty: 'transform, box-shadow',
-        transitionDuration: '90ms',
-      } as object)}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) =>
+        ({
+          width,
+          minHeight: height,
+          borderRadius: shape.tile,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 2,
+          borderWidth: 1,
+          borderColor: look.edge,
+          backgroundColor: look.bg,
+          boxShadow: tone === 'accent' ? `0 10px 20px ${c.accentGlow}` : c.liftSmall,
+          transform: [{ translateY: pressed ? 1 : hovered ? -2 : 0 }, { scale: pressed ? 0.97 : 1 }],
+          transitionProperty: 'transform, box-shadow',
+          transitionDuration: '140ms',
+        }) as object
+      }
     >
       {lead ?? <MaterialIcons name={icon} size={24} color={look.ink} />}
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ color: look.ink, fontFamily: fonts.label, fontSize: 12, letterSpacing: 0.2 }}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ color: look.ink, fontFamily: fonts.label, fontSize: 12, letterSpacing: 0.1 }}>
         {label}
       </Text>
     </Pressable>
@@ -114,9 +116,10 @@ export function TileButton({ label, icon, onPress, tone = 'tonal', width = 64, h
 // A big number over a small caps label: the way to show a count so it reads at a glance.
 export function Stat({ value, label }: { value: string | number; label: string }) {
   const c = useColors();
+  const shape = useShape();
   return (
-    <View style={{ flex: 1, paddingVertical: 5, paddingHorizontal: 9, borderRadius: 12, backgroundColor: c.chip, borderWidth: 1, borderColor: c.glassEdge }}>
-      <Text maxFontSizeMultiplier={1.2} style={{ color: c.ink, fontFamily: fonts.wordmark, fontSize: 19, lineHeight: 21 }}>
+    <View style={{ flex: 1, paddingVertical: 6, paddingHorizontal: 10, borderRadius: Math.min(shape.chip, 14), backgroundColor: c.chip, borderWidth: 1, borderColor: c.glassEdge }}>
+      <Text maxFontSizeMultiplier={1.2} style={{ color: c.ink, fontFamily: fonts.wordmark, fontSize: 20, lineHeight: 22 }}>
         {value}
       </Text>
       <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ color: c.onSheetVariant, fontFamily: fonts.label, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase' }}>
@@ -129,46 +132,53 @@ export function Stat({ value, label }: { value: string | number; label: string }
 // A solid card, so it reads as a card and not a floating blur.
 export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
+  const shape = useShape();
   return (
-    <View style={[{ borderRadius: 22, backgroundColor: c.panel, borderWidth: 1, borderColor: c.panelEdge, overflow: 'hidden', boxShadow: '0 16px 36px rgba(0,0,0,0.45)' } as object, style]}>
-      <View style={{ padding: 10 }}>{children}</View>
+    <View style={[{ borderRadius: shape.card, backgroundColor: c.glassSolid, borderWidth: 1, borderColor: c.panelEdge, overflow: 'hidden', boxShadow: c.lift } as object, style]}>
+      <View style={{ padding: 12 }}>{children}</View>
     </View>
   );
 }
 
-export function Chip({ label, icon, on, onPress }: { label: string; icon: IconName; on: boolean; onPress: () => void }) {
+// Selectable pill. `color` lets a trip type bring its own accent.
+export function Chip({ label, icon, on, onPress, color }: { label: string; icon: IconName; on: boolean; onPress: () => void; color?: string }) {
   const c = useColors();
+  const shape = useShape();
+  const tint = color ?? c.accent;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={({ pressed }) => ({
-        transform: [{ scale: pressed ? 0.96 : 1 }],
-        transitionProperty: 'transform, background-color, border-color',
-        transitionDuration: '140ms',
-        minHeight: 44,
-        paddingHorizontal: 12,
-        borderRadius: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        borderWidth: 1.5,
-        borderColor: on ? c.tealEdge : c.tonalEdge,
-        backgroundColor: on ? c.tealSoft : c.tonal,
-      } as object)}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) =>
+        ({
+          transform: [{ scale: pressed ? 0.96 : 1 }, { translateY: hovered && !pressed ? -1 : 0 }],
+          transitionProperty: 'transform, background-color, border-color',
+          transitionDuration: '140ms',
+          minHeight: 42,
+          paddingHorizontal: 14,
+          borderRadius: shape.chip,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          borderWidth: 1.5,
+          borderColor: on ? tint : c.tonalEdge,
+          backgroundColor: on ? tint : c.tonal,
+        }) as object
+      }
     >
-      <MaterialIcons name={on ? 'check' : icon} size={18} color={on ? c.teal : c.onSheetVariant} />
-      <Text style={{ color: on ? c.teal : c.onSheet, fontFamily: fonts.label, fontSize: 15 }}>{label}</Text>
+      <MaterialIcons name={on ? 'check' : icon} size={18} color={on ? '#0B0F12' : color ?? c.onSheetVariant} />
+      <Text style={{ color: on ? '#0B0F12' : c.onSheet, fontFamily: fonts.label, fontSize: 15 }}>{label}</Text>
     </Pressable>
   );
 }
 
 export function TextArea({ label, ...input }: TextInputProps & { label: string }) {
   const c = useColors();
+  const shape = useShape();
   return (
-    <View style={{ borderRadius: 12, backgroundColor: c.field, borderBottomWidth: 1, borderBottomColor: c.fieldLine, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 }}>
+    <View style={{ borderRadius: shape.field, backgroundColor: c.field, borderBottomWidth: 1, borderBottomColor: c.fieldLine, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 }}>
       <Text style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 12 }}>{label}</Text>
       <TextInput
         multiline
@@ -184,11 +194,12 @@ export function TextArea({ label, ...input }: TextInputProps & { label: string }
   );
 }
 
-// Rounded search box with a clear button. 16px text so phones do not zoom in when it is focused.
+// Search box with a clear button. 16px text so phones do not zoom in when it is focused.
 export function SearchField({ value, onChangeText, label, placeholder, onSubmit }: { value: string; onChangeText: (text: string) => void; label: string; placeholder?: string; onSubmit?: () => void }) {
   const c = useColors();
+  const shape = useShape();
   return (
-    <View style={{ minHeight: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, backgroundColor: c.field, borderWidth: 1, borderColor: c.glassEdge }}>
+    <View style={{ minHeight: 48, borderRadius: Math.min(shape.btn, 24), flexDirection: 'row', alignItems: 'center', paddingLeft: 14, backgroundColor: c.field, borderWidth: 1, borderColor: c.glassEdge }}>
       <MaterialIcons name="search" size={22} color={c.onSheetVariant} />
       <TextInput
         accessibilityLabel={label}
@@ -266,11 +277,7 @@ export function Avatar({ name, size = 40, url, ring }: { name: string; size?: nu
 export function Heading({ children, size = 34 }: { children: ReactNode; size?: number }) {
   const c = useColors();
   return (
-    <Text
-      accessibilityRole="header"
-      maxFontSizeMultiplier={1.2}
-      style={{ color: c.ink, fontFamily: fonts.wordmark, fontSize: size, lineHeight: size + 4, textShadowColor: c.textShadow, textShadowRadius: 10, textShadowOffset: { width: 0, height: 1 } }}
-    >
+    <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={{ color: c.ink, fontFamily: fonts.wordmark, fontSize: size, lineHeight: size + 4, letterSpacing: -0.5 }}>
       {children}
     </Text>
   );
@@ -280,6 +287,16 @@ export function Body({ children, dim, style }: { children: ReactNode; dim?: bool
   const c = useColors();
   return (
     <Text maxFontSizeMultiplier={1.3} style={[{ color: dim ? c.onSheetVariant : c.ink, fontFamily: fonts.body, fontSize: 16, lineHeight: 23 }, style]}>
+      {children}
+    </Text>
+  );
+}
+
+// Small uppercase label that starts a group of settings or cards.
+export function Eyebrow({ children }: { children: ReactNode }) {
+  const c = useColors();
+  return (
+    <Text accessibilityRole="header" style={{ color: c.link, fontFamily: fonts.label, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase' }}>
       {children}
     </Text>
   );

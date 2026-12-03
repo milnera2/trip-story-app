@@ -8,7 +8,7 @@ const FIT = 1.12;
 const cache = new Map<string, Promise<string | null>>();
 let stage: Promise<{ three: typeof T; renderer: T.WebGLRenderer; scene: T.Scene; camera: T.PerspectiveCamera }> | null = null;
 
-function getStage() {
+export function getStage() {
   stage ??= import('three').then((three) => {
     const renderer = new three.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1);
@@ -28,7 +28,7 @@ function getStage() {
 
 type Vec = [number, number, number];
 
-function build(three: typeof T, id: CharacterId, color: string): T.Group {
+export function build(three: typeof T, id: CharacterId, color: string): T.Group {
   const g = new three.Group();
   const col = (c: string | T.Color) => new three.Color(c);
   const fur = col(color);
@@ -60,8 +60,9 @@ function build(three: typeof T, id: CharacterId, color: string): T.Group {
   ball(1, headC, [0, 0.55, 0], id === 'frog' ? [1.2, 0.8, 1] : [1.05, 0.95, 1]);
   ball(0.85, bodyC, [0, -0.85, 0], [1, 1.05, 0.9]);
   ([-1, 1] as const).forEach((s) => {
-    ball(0.28, limbC, [s * 0.9, -0.75, 0.1], [0.8, 1.25, 0.8], [0, 0, s * 0.25]);
-    ball(0.34, id === 'penguin' ? orange : limbC, [s * 0.4, -1.62, 0.35], [1, 0.7, 1.3]);
+    // Named so the live map character can swing them (characterLive.web.ts).
+    ball(0.28, limbC, [s * 0.9, -0.75, 0.1], [0.8, 1.25, 0.8], [0, 0, s * 0.25]).name = s < 0 ? 'armL' : 'armR';
+    ball(0.34, id === 'penguin' ? orange : limbC, [s * 0.4, -1.62, 0.35], [1, 0.7, 1.3]).name = s < 0 ? 'footL' : 'footR';
   });
 
   const eyes = (x = 0.38, y = 0.62, z = 0.92, r = 0.11) =>
@@ -177,6 +178,9 @@ async function render(id: CharacterId, color: string): Promise<string> {
   });
   return url;
 }
+
+// The browser renders in place; only phones need the hidden renderer page.
+export const CharacterRenderer = () => null;
 
 export function characterImage(id: CharacterId, color: string): Promise<string | null> {
   const key = `${id}:${color}`;

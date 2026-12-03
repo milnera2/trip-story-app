@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { supabase } from '../supabase';
 import { useTrips } from '../store';
@@ -20,6 +20,7 @@ type RelationshipAction = 'request' | 'accept' | 'remove' | 'block' | 'unblock';
 
 export function ProfilePeople() {
   const c = useColors();
+  const router = useRouter();
   const { members, refreshMembers } = useTrips();
   const session = useSession();
   const me = session.status === 'signedIn' ? session.user.id : null;
@@ -126,6 +127,7 @@ export function ProfilePeople() {
         <Body>{person.name || 'Traveler'}</Body>
         {person.handle ? <Body dim>@{person.handle}</Body> : null}
       </View>
+      {person.relationship === 'friend' ? <ActionButton label="Profile" icon="person" small onPress={() => router.push({ pathname: '/friend/[id]', params: { id: person.id } })} /> : null}
       <ActionButton label={selected?.id === person.id ? 'Close' : person.relationship === 'incoming' ? 'Respond' : 'Manage'} variant="glass" disabled={busy} onPress={() => choose(selected?.id === person.id ? null : person)} />
     </View>
     {selected?.id === person.id ? actions : null}

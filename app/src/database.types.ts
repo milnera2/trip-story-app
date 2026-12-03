@@ -1,6 +1,22 @@
 // Mirrors the Supabase schema. Regenerate when tables change.
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
+// The saved trip recap: computed once when a trip ends, then replayed from the Trips tab.
+export type Recap = {
+  km: number;
+  hours: number;
+  pins: number;
+  plannedDone: number;
+  plannedTotal: number;
+  topSpot: { title: string; photos: number } | null;
+  personality: { key: string; title: string; blurb: string };
+  route: { lat: number; lng: number; title: string; category: string }[];
+  photos: string[];
+  types: string[];
+  days: number;
+  endedAt: string;
+};
+
 type Table<Row, Insert> = { Row: Row; Insert: Insert; Update: Partial<Insert>; Relationships: [] };
 
 export type Person = {
@@ -15,8 +31,8 @@ export type Database = {
   public: {
     Tables: {
       profiles: Table<
-        { id: string; name: string; handle: string; avatar_url: string | null; created_at: string },
-        { id: string; name?: string; handle: string; avatar_url?: string | null }
+        { id: string; name: string; handle: string; avatar_url: string | null; created_at: string; bio: string; next_destination: string; favorite_trip_id: string | null },
+        { id: string; name?: string; handle: string; avatar_url?: string | null; bio?: string; next_destination?: string; favorite_trip_id?: string | null }
       >;
       trips: Table<
         {
@@ -31,8 +47,12 @@ export type Database = {
           invite_token: string;
           share_token: string;
           created_at: string;
+          tags: string[];
+          privacy: 'public' | 'friends' | 'private';
+          recap: Recap | null;
+          ended_at: string | null;
         },
-        { title: string; subtitle?: string; start_date?: string; end_date?: string | null; status?: string }
+        { title: string; subtitle?: string; start_date?: string; end_date?: string | null; status?: string; tags?: string[]; privacy?: string; recap?: Recap | null; ended_at?: string | null }
       >;
       trip_members: Table<
         { trip_id: string; user_id: string; role: string; joined_at: string },
@@ -46,7 +66,7 @@ export type Database = {
       stops: Table<
         {
           id: string;
-          trip_id: string;
+          trip_id: string | null;
           author_id: string;
           title: string;
           note: string;
@@ -55,12 +75,15 @@ export type Database = {
           lng: number;
           taken_at: string;
           created_at: string;
+          status: 'planned' | 'visited';
+          was_planned: boolean;
+          visited_at: string | null;
         },
-        { trip_id: string; title: string; note?: string; category?: string; lat: number; lng: number; taken_at?: string }
+        { trip_id: string | null; title: string; note?: string; category?: string; lat: number; lng: number; taken_at?: string; status?: 'planned' | 'visited'; was_planned?: boolean; visited_at?: string | null }
       >;
       photos: Table<
-        { id: string; stop_id: string; trip_id: string; author_id: string; path: string; kind: 'photo' | 'video'; created_at: string },
-        { stop_id: string; trip_id: string; path: string; kind?: 'photo' | 'video' }
+        { id: string; stop_id: string; trip_id: string | null; author_id: string; path: string; kind: 'photo' | 'video'; created_at: string },
+        { stop_id: string; trip_id: string | null; path: string; kind?: 'photo' | 'video' }
       >;
     };
     Views: { [_ in never]: never };
@@ -72,6 +95,7 @@ export type Database = {
       get_shared_trip: { Args: { token: string }; Returns: Json };
       is_trip_member: { Args: { t: string }; Returns: boolean };
       join_trip: { Args: { token: string }; Returns: string };
+      person_profile: { Args: { person: string }; Returns: Json };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

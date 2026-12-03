@@ -6,7 +6,7 @@ import type { Stop, Trip } from './database.types';
 export type Member = { user_id: string; role: string; name: string; handle: string; avatar_url: string | null };
 export type TrackPoint = { lat: number; lng: number; t: string };
 
-export type TripRow = Trip & { stop_count: number };
+export type TripRow = Trip & { stop_count: number; planned_count: number; planned_done: number };
 
 type Ctx = {
   trips: TripRow[];
@@ -23,6 +23,12 @@ type Ctx = {
   tracks: Record<string, TrackPoint[]>;
   recordPoint: (lat: number, lng: number) => void;
   togglePinned: (tripId: string) => Promise<void>;
+  typeFilter: string[];
+  setTypeFilter: (types: string[]) => void;
+  tickOff: (stopId: string) => Promise<void>;
+  // Every pin you dropped yourself: on any trip, or on none.
+  myPins: Stop[];
+  deletePin: (stopId: string) => Promise<void>;
 };
 
 const TripsContext = createContext<Ctx | null>(null);
@@ -38,6 +44,8 @@ export function TripsProvider({ children }: { children: ReactNode }) {
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pinned, setPinned] = useState<Set<string>>(new Set());
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
+  const [myPins, setMyPins] = useState<Stop[]>([]);
 
   const active = useMemo(
     () => trips.find((t) => t.id === activeId) ?? trips.find((t) => t.status === 'active') ?? trips[0] ?? null,
@@ -48,9 +56,17 @@ export function TripsProvider({ children }: { children: ReactNode }) {
   currentTripId.current = activeTripId;
 
   const loadTrips = useCallback(async () => {
-    const { data } = await supabase.from('trips').select('*, stops(count)').order('created_at', { ascending: false });
-    const rows = (data ?? []) as unknown as (Trip & { stops: { count: number }[] })[];
-    setTrips(rows.map(({ stops: s, ...t }) => ({ ...t, stop_count: s?.[0]?.count ?? 0 })));
+    const { data } = await supabase.from('trips').select('*, stops(status, was_planned)').order('created_at', { ascending: false });
+    const rows = (data ?? []) as unknown as (Trip & { stops: { status: string; was_planned: boolean }[] })[];
+    setTrips(
+      rows.map(({ stops: s, ...t }) => ({
+        ...t,
+        tags: t.tags ?? [],
+        stop_count: (s ?? []).filter((x) => x.status !== 'planned').length,
+        planned_count: (s ?? []).filter((x) => x.status === 'planned' || x.was_planned).length,
+        planned_done: (s ?? []).filter((x) => x.status !== 'planned' && x.was_planned).length,
+      })),
+    );
     setLoading(false);
   }, []);
 
@@ -73,6 +89,19 @@ export function TripsProvider({ children }: { children: ReactNode }) {
       if (error) loadPinned();
     },
     [pinned, loadPinned],
+  );
+
+  // Ticking a want-to-go pin off turns it into a real stop, stamped with the time you got there.
+  const tickOff = useCallback(
+    async (stopId: string) => {
+      const now = new Date().toISOString();
+      const tick = (prev: Stop[]) => prev.map((x) => (x.id === stopId ? { ...x, status: 'visited' as const, visited_at: now, taken_at: now } : x));
+      setStops(tick);
+      setMyPins(tick);
+      await supabase.from('stops').update({ status: 'visited', visited_at: now, taken_at: now, was_planned: true }).eq('id', stopId);
+      void loadTrips();
+    },
+    [loadTrips],
   );
 
   const loadMembers = useCallback(async () => {
@@ -108,21 +137,43 @@ export function TripsProvider({ children }: { children: ReactNode }) {
     if (currentTripId.current === activeTripId) setStops(data ?? []);
   }, [activeTripId]);
 
+  const loadMyPins = useCallback(async () => {
+    if (!userId) return setMyPins([]);
+    const { data } = await supabase.from('stops').select('*').eq('author_id', userId).order('taken_at');
+    if (data) setMyPins(data);
+  }, [userId]);
+
   const reload = useCallback(async () => {
-    await Promise.all([loadTrips(), loadStops()]);
-  }, [loadTrips, loadStops]);
+    await Promise.all([loadTrips(), loadStops(), loadMyPins()]);
+  }, [loadTrips, loadStops, loadMyPins]);
+
+  // Removes the pin, its photo rows (they cascade) and the stored files.
+  const deletePin = useCallback(
+    async (stopId: string) => {
+      setMyPins((prev) => prev.filter((x) => x.id !== stopId));
+      setStops((prev) => prev.filter((x) => x.id !== stopId));
+      setSelectedStopId((id) => (id === stopId ? null : id));
+      const { data } = await supabase.from('photos').select('path').eq('stop_id', stopId);
+      if (data?.length) await supabase.storage.from('trip-photos').remove(data.map((p) => p.path));
+      await supabase.from('stops').delete().eq('id', stopId);
+      await reload();
+    },
+    [reload],
+  );
 
   useEffect(() => {
     if (!userId) {
       setTrips([]);
       setStops([]);
       setPinned(new Set());
+      setMyPins([]);
       setLoading(session.status === 'loading');
       return;
     }
     loadTrips();
     loadPinned();
-  }, [userId, session.status, loadTrips, loadPinned]);
+    loadMyPins();
+  }, [userId, session.status, loadTrips, loadPinned, loadMyPins]);
 
   useEffect(() => {
     setSelectedStopId(null);
@@ -148,6 +199,8 @@ export function TripsProvider({ children }: { children: ReactNode }) {
         setTracks((prev) => ({ ...prev, [r.user_id]: [...(prev[r.user_id] ?? []), { lat: r.lat, lng: r.lng, t: r.recorded_at }] }));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${activeTripId}` }, () => loadMembers())
+      // A friend changing their character or its colour shows on your map straight away.
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, () => loadMembers())
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
@@ -165,8 +218,8 @@ export function TripsProvider({ children }: { children: ReactNode }) {
   }, [activeTripId, refreshMembers]);
 
   const value = useMemo<Ctx>(
-    () => ({ trips, active, setActiveId, stops, selectedStopId, setSelectedStopId, loading, reload, refreshMembers, pinned, togglePinned, members, tracks, recordPoint }),
-    [trips, active, stops, selectedStopId, loading, reload, refreshMembers, pinned, togglePinned, members, tracks, recordPoint],
+    () => ({ trips, active, setActiveId, stops, selectedStopId, setSelectedStopId, loading, reload, refreshMembers, pinned, togglePinned, members, tracks, recordPoint, typeFilter, setTypeFilter, tickOff, myPins, deletePin }),
+    [trips, active, stops, selectedStopId, loading, reload, refreshMembers, pinned, togglePinned, members, tracks, recordPoint, typeFilter, tickOff, myPins, deletePin],
   );
   return <TripsContext.Provider value={value}>{children}</TripsContext.Provider>;
 }

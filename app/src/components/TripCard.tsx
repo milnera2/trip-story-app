@@ -10,11 +10,13 @@ import { plural, range } from '../format';
 import { supabase } from '../supabase';
 import { TripRow, useTrips } from '../store';
 import { tripLink } from '../tripLinks';
-import { fonts, useColors } from '../theme';
+import { categories, tagsOf } from '../categories';
+import { fonts, useColors, useShape } from '../theme';
 
 // One trip in a list: tap the top to open it, then Pin, Share or Delete underneath.
 export function TripCard({ trip }: { trip: TripRow }) {
   const c = useColors();
+  const shape = useShape();
   const router = useRouter();
   const session = useSession();
   const { active, pinned, togglePinned, reload } = useTrips();
@@ -48,7 +50,7 @@ export function TripCard({ trip }: { trip: TripRow }) {
           flex: 1,
           minHeight: 44,
           paddingHorizontal: 8,
-          borderRadius: 12,
+          borderRadius: Math.min(shape.chip, 14),
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -95,7 +97,21 @@ export function TripCard({ trip }: { trip: TripRow }) {
         ) : null}
         <Body dim style={{ fontSize: 14, lineHeight: 20 }}>
           {range(trip.start_date, trip.end_date)} · {plural(trip.stop_count, 'stop')}
+          {trip.planned_count > 0 ? ` · ${trip.planned_done}/${trip.planned_count} planned done` : ''}
         </Body>
+        {tagsOf(trip).length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 6 }}>
+            {tagsOf(trip).map((k) => {
+              const t = categories.find((x) => x.key === k)!;
+              return (
+                <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: `${t.color}26`, borderWidth: 1, borderColor: `${t.color}99` }}>
+                  <MaterialIcons name={t.icon} size={13} color={t.color} />
+                  <Text style={{ color: c.ink, fontFamily: fonts.label, fontSize: 12 }}>{t.label}</Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
       </Pressable>
 
       {confirming ? (
@@ -107,8 +123,10 @@ export function TripCard({ trip }: { trip: TripRow }) {
           </View>
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
           {action(isPinned ? 'Unpin' : 'Pin', 'push-pin', isPinned, () => togglePinned(trip.id))}
+          {action('Plan', 'flag', false, () => router.push({ pathname: '/trip/[id]', params: { id: trip.id, plan: '1' } }))}
+          {trip.recap ? action('Recap', 'auto-awesome', false, () => router.push({ pathname: '/recap/[id]', params: { id: trip.id } })) : null}
           {action('Share', 'share', false, share)}
           {isOwner ? action('Delete', 'delete', false, () => setConfirming(true)) : null}
         </View>

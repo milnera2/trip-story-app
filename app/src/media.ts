@@ -20,10 +20,11 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 const EXT: Record<string, string> = { 'video/quicktime': 'mov', 'video/webm': 'webm', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'image/jpeg': 'jpg' };
 
-export async function uploadMedia(tripId: string, stopId: string, item: Picked): Promise<string> {
+// folder is the trip id, or your own user id for a pin that is not on a trip.
+export async function uploadMedia(folder: string, stopId: string, item: Picked): Promise<string> {
   const body = await (await fetch(item.uri)).arrayBuffer();
   const mime = item.mime && EXT[item.mime] ? item.mime : item.kind === 'video' ? 'video/mp4' : 'image/jpeg';
-  const path = `${tripId}/${stopId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${EXT[mime]}`;
+  const path = `${folder}/${stopId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${EXT[mime]}`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: mime });
   if (error) throw error;
   return path;

@@ -9,7 +9,7 @@ export type Credentials = { mode: Mode; name: string; email: string; password: s
 type Errors = Partial<Record<'name' | 'email' | 'password', string>>;
 
 const copy = {
-  signIn: { title: 'Sign in', sub: 'Use your WayStory account', action: 'Sign in', other: 'Create account' },
+  signIn: { title: 'Sign in', sub: 'Pick up where your last trip left off', action: 'Sign in', other: 'Create account' },
   signUp: { title: 'Create account', sub: 'Start your first trip story', action: 'Create account', other: 'Sign in instead' },
 } as const;
 
@@ -64,7 +64,7 @@ export function AuthForm({ onSubmit, compact }: { onSubmit: (c: Credentials) => 
           entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}
           accessibilityRole="header"
           accessibilityLiveRegion="polite"
-          style={{ color: c.onSheet, fontFamily: fonts.title, fontSize: 32, lineHeight: 38 }}
+          style={{ color: c.onSheet, fontFamily: fonts.title, fontSize: 34, lineHeight: 38, letterSpacing: -0.5 }}
         >
           {t.title}
         </Animated.Text>
@@ -137,15 +137,15 @@ export function AuthForm({ onSubmit, compact }: { onSubmit: (c: Credentials) => 
         onSubmitEditing={submit}
       />
 
-      <Animated.View layout={layout} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: compact ? 4 : 8 }}>
+      <Animated.View layout={layout} style={{ gap: 6, paddingTop: compact ? 4 : 8 }}>
+        <FilledButton label={t.action} onPress={submit} loading={loading} />
         <TextButton
-          label={t.other}
+          label={mode === 'signIn' ? 'New here? Create an account' : 'Have an account? Sign in'}
           onPress={() => {
             setErrors({});
             setMode(mode === 'signIn' ? 'signUp' : 'signIn');
           }}
         />
-        <FilledButton label={t.action} onPress={submit} loading={loading} />
       </Animated.View>
     </Animated.View>
   );

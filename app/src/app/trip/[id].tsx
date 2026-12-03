@@ -9,8 +9,9 @@ import { useSession } from '../../auth';
 import { Field, Snackbar } from '../../components/controls';
 import { Glass } from '../../components/Glass';
 import { Still } from '../../components/Still';
-import { ActionButton, Avatar, Body, Heading } from '../../components/ui';
-import { categoryIcon } from '../../categories';
+import { ActionButton, Avatar, Body, Chip, Eyebrow, Heading } from '../../components/ui';
+import { categories, categoryColor, categoryIcon } from '../../categories';
+import { endTrip } from '../../recap';
 import { dateOf, dayOf, plural, range, timeOf } from '../../format';
 import { signedUrls } from '../../media';
 import { tripLink } from '../../tripLinks';
@@ -27,10 +28,11 @@ export default function TripDetail() {
   const router = useRouter();
   const leave = useLeave();
   const insets = useSafeAreaInsets();
-  const { id, invite: openInvite } = useLocalSearchParams<{ id: string; invite?: string }>();
+  const { id, invite: openInvite } = useLocalSearchParams<{ id: string; invite?: string; plan?: string; end?: string }>();
   const session = useSession();
   const me = session.status === 'signedIn' ? session.user.id : '';
-  const { setActiveId, reload } = useTrips();
+  const { setActiveId, reload, tickOff } = useTrips();
+  const [ending, setEnding] = useState(false);
 
   const [trip, setTrip] = useState<Trip | null>(null);
   const [stops, setStops] = useState<Stop[]>([]);
@@ -75,7 +77,7 @@ export default function TripDetail() {
   const days = useMemo(() => {
     if (!trip) return [];
     const byDay = new Map<number, Stop[]>();
-    stops.forEach((s) => {
+    stops.filter((s) => s.status !== 'planned').forEach((s) => {
       const d = dayOf(trip.start_date, s.taken_at);
       byDay.set(d, [...(byDay.get(d) ?? []), s]);
     });
@@ -109,6 +111,35 @@ export default function TripDetail() {
   }
   if (!trip) return <View style={{ flex: 1, backgroundColor: c.page }} />;
 
+  const wishes = stops.filter((x) => x.status === 'planned');
+  const visitedCount = stops.filter((x) => x.status !== 'planned').length;
+  const plannedTotal = stops.filter((x) => x.status === 'planned' || x.was_planned).length;
+  const tags = trip.tags ?? [];
+  const setTags = async (next: string[]) => {
+    setTrip({ ...trip, tags: next });
+    await supabase.from('trips').update({ tags: next }).eq('id', trip.id);
+    void reload();
+  };
+  const setPrivacy = async (privacy: string) => {
+    setTrip({ ...trip, privacy: privacy as Trip['privacy'] });
+    await supabase.from('trips').update({ privacy }).eq('id', trip.id);
+  };
+  const finish = async () => {
+    setEnding(true);
+    try {
+      await endTrip(trip.id);
+      await reload();
+      router.replace({ pathname: '/recap/[id]', params: { id: trip.id } });
+    } catch {
+      tell('Could not end the trip. Try again.');
+      setEnding(false);
+    }
+  };
+  const removeWish = async (sid: string) => {
+    await supabase.from('stops').delete().eq('id', sid);
+    load();
+    void reload();
+  };
   const inviteLink = tripLink('join', trip.invite_token);
   const storyLink = tripLink('s', trip.share_token);
 
@@ -124,7 +155,7 @@ export default function TripDetail() {
           <Heading size={38}>{trip.title}</Heading>
           {trip.subtitle ? <Body>{trip.subtitle}</Body> : null}
           <Body dim>
-            {range(trip.start_date, trip.end_date)} · {plural(stops.length, 'stop')}
+            {range(trip.start_date, trip.end_date)} · {plural(visitedCount, 'stop')}
           </Body>
         </View>
 
@@ -138,6 +169,49 @@ export default function TripDetail() {
         </View>
 
         <ActionButton label="Add stop" icon="add-location-alt" onPress={() => router.push({ pathname: '/add-stop', params: { tripId: trip.id } })} />
+        <Glass pad={16}>
+          <View style={{ gap: 12 }}>
+            <Eyebrow>Trip type</Eyebrow>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {categories.filter((k) => k.key !== 'place').map((k) => (
+                <Chip key={k.key} label={k.label} icon={k.icon} color={k.color} on={tags.includes(k.key)} onPress={() => setTags(tags.includes(k.key) ? tags.filter((x) => x !== k.key) : [...tags, k.key])} />
+              ))}
+            </View>
+            {owner ? (
+              <>
+                <Eyebrow>Who can see this trip</Eyebrow>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {([['public', 'Public', 'public'], ['friends', 'Friends only', 'group'], ['private', 'Private', 'lock']] as const).map(([k, label, icon]) => (
+                    <Chip key={k} label={label} icon={icon} on={(trip.privacy ?? 'friends') === k} onPress={() => setPrivacy(k)} />
+                  ))}
+                </View>
+              </>
+            ) : null}
+          </View>
+        </Glass>
+
+        <Glass pad={16}>
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Eyebrow>Want to go</Eyebrow>
+              <View style={{ flex: 1 }} />
+              {plannedTotal > 0 ? <Text style={{ color: c.onSheetVariant, fontFamily: fonts.label, fontSize: 13 }}>{plannedTotal - wishes.length} of {plannedTotal} ticked off</Text> : null}
+            </View>
+            {wishes.length === 0 ? <Body dim>Found places you want to hit? Drop them here before the trip. They show on the map, and you tick each one off when you get there.</Body> : null}
+            {wishes.map((w) => (
+              <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderColor: categoryColor(w.category) }}>
+                  <MaterialIcons name={categoryIcon(w.category)} size={18} color={categoryColor(w.category)} />
+                </View>
+                <Text numberOfLines={2} style={{ flex: 1, color: c.ink, fontFamily: fonts.label, fontSize: 16 }}>{w.title}</Text>
+                <ActionButton label="Tick off" icon="check" small onPress={() => { void tickOff(w.id).then(load); }} />
+                <ActionButton label="Remove" icon="close" small variant="glass" onPress={() => removeWish(w.id)} />
+              </View>
+            ))}
+            <ActionButton label="Add a place I want to go" icon="flag" variant="glass" onPress={() => router.push({ pathname: '/add-stop', params: { tripId: trip.id, planned: '1' } })} />
+          </View>
+        </Glass>
+
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           <ActionButton
             label="Show on map"
@@ -151,6 +225,8 @@ export default function TripDetail() {
           />
           <ActionButton label="Invite" icon="person-add" variant="glass" small onPress={() => setInvite((v) => !v)} />
           <ActionButton label="Share story" icon="share" variant="glass" small onPress={() => copy(storyLink, 'Story link copied. Anyone with it can read the trip.')} />
+          {trip.recap ? <ActionButton label="Replay recap" icon="auto-awesome" small onPress={() => router.push({ pathname: '/recap/[id]', params: { id: trip.id } })} /> : null}
+          {owner && trip.status === 'active' ? <ActionButton label="End trip" icon="flag" small variant="stop" busy={ending} onPress={finish} /> : null}
         </View>
 
         {invite ? (

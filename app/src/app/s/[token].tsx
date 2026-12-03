@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,11 +59,9 @@ export default function Story() {
                 {story.travelers.length ? ` · ${story.travelers.join(', ')}` : ''}
               </Body>
             </View>
-            {Platform.OS === 'web' ? (
-              <View style={{ height: 360, borderRadius: 24, overflow: 'hidden' }}>
-                <TripMap stops={mapStops} topInset={30} bottomInset={30} />
-              </View>
-            ) : null}
+            <View style={{ height: 360, borderRadius: 24, overflow: 'hidden' }}>
+              <TripMap stops={mapStops} topInset={30} bottomInset={30} />
+            </View>
             {days.map(([day, list]) => (
               <View key={day} style={{ gap: 8 }}>
                 <Text accessibilityRole="header" style={{ color: c.ink, fontFamily: fonts.wordmark, fontSize: 24 }}>

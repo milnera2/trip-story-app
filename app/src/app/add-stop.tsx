@@ -9,9 +9,12 @@ import { Field } from '../components/controls';
 import { Sheet } from '../components/Sheet';
 import { ActionButton, Body, Chip, TextArea } from '../components/ui';
 import { categories } from '../categories';
+import { NearbyCard } from '../components/NearbyCard';
+import { PlaceSearch } from '../components/PlaceSearch';
 import { MAX_FILE_BYTES, MAX_VIDEO_SECONDS, Picked, uploadMedia } from '../media';
 import { supabase } from '../supabase';
 import { useTrips } from '../store';
+import { useSession } from '../auth';
 import { fonts, useColors } from '../theme';
 
 type Coords = { lat: number; lng: number };
@@ -20,16 +23,22 @@ export default function AddStop() {
   const c = useColors();
   const router = useRouter();
   const leave = useLeave();
-  const params = useLocalSearchParams<{ tripId?: string; lat?: string; lng?: string }>();
+  const params = useLocalSearchParams<{ tripId?: string; lat?: string; lng?: string; title?: string; category?: string; planned?: string; stopId?: string }>();
   const { active, reload, setSelectedStopId } = useTrips();
-  const tripId = params.tripId ?? active?.id;
+  const session = useSession();
+  const userId = session.status === 'signedIn' ? session.user.id : '';
+  // No trip open: the pin is yours alone, outside any trip.
+  const tripId = params.tripId ?? active?.id ?? null;
 
   const fromMap = params.lat && params.lng ? { lat: Number(params.lat), lng: Number(params.lng) } : null;
   const [coords, setCoords] = useState<Coords | null>(fromMap);
   const [where, setWhere] = useState<'idle' | 'busy' | 'denied'>(fromMap ? 'idle' : 'busy');
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(params.title ?? '');
+  // 'Want to go' pins are places you plan to visit; ticking one off later turns it into a stop.
+  const [planned, setPlanned] = useState(params.planned === '1');
+  const [existing, setExisting] = useState<{ title: string; note: string; trip_id: string | null } | null>(null);
   const [note, setNote] = useState('');
-  const [category, setCategory] = useState('place');
+  const [category, setCategory] = useState(params.category ?? 'place');
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -48,7 +57,12 @@ export default function AddStop() {
   };
 
   useEffect(() => {
-    if (!fromMap) locate();
+    if (!params.stopId) return;
+    supabase.from('stops').select('title, note, trip_id').eq('id', params.stopId).single().then(({ data }) => data && setExisting(data));
+  }, [params.stopId]);
+
+  useEffect(() => {
+    if (!fromMap && !params.stopId && params.planned !== '1') locate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -77,20 +91,50 @@ export default function AddStop() {
   };
 
   const save = async () => {
-    if (!tripId) return setError('Start a trip first.');
-    if (!title.trim()) return setError('Name this stop.');
-    if (!coords) return setError('Choose where this stop is: use your location, or tap Drop pin on the map.');
+    if (params.stopId) {
+      setError('');
+      setSaving(true);
+      try {
+        if (note.trim()) {
+          const joined = existing?.note ? `${existing.note}\n${note.trim()}` : note.trim();
+          const { error: e } = await supabase.from('stops').update({ note: joined }).eq('id', params.stopId);
+          if (e) throw e;
+        }
+        for (const item of photos) {
+          const pinTrip = existing?.trip_id ?? null;
+          const path = await uploadMedia(pinTrip ?? userId, params.stopId, item);
+          await supabase.from('photos').insert({ stop_id: params.stopId, trip_id: pinTrip, path, kind: item.kind });
+        }
+        await reload();
+        setSelectedStopId(params.stopId);
+        leave();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not update the pin.');
+        setSaving(false);
+      }
+      return;
+    }
+    if (!title.trim()) return setError(planned ? 'Name this place.' : 'Name this stop.');
+    if (!coords) return setError(planned ? 'Search for the place, or tap Drop pin on the map.' : 'Choose where this stop is: use your location, or tap Drop pin on the map.');
     setError('');
     setSaving(true);
     try {
       const { data, error: e } = await supabase
         .from('stops')
-        .insert({ trip_id: tripId, title: title.trim(), note: note.trim(), category, lat: coords.lat, lng: coords.lng })
+        .insert({
+          trip_id: tripId,
+          title: title.trim(),
+          note: note.trim(),
+          category,
+          lat: coords.lat,
+          lng: coords.lng,
+          ...(planned ? { status: 'planned' as const, was_planned: true } : {}),
+        })
         .select('id')
         .single();
       if (e || !data) throw e ?? new Error('Could not save the stop.');
       for (const item of photos) {
-        const path = await uploadMedia(tripId, data.id, item);
+        const path = await uploadMedia(tripId ?? userId, data.id, item);
         await supabase.from('photos').insert({ stop_id: data.id, trip_id: tripId, path, kind: item.kind });
       }
       await reload();
@@ -109,14 +153,47 @@ export default function AddStop() {
       : 'No location yet. Allow location, or tap Drop pin on the map to place a stop.';
 
   return (
-    <Sheet title="Add stop" onClose={() => leave()}>
-      <Field label="Place name" value={title} onChangeText={setTitle} autoCapitalize="words" returnKeyType="next" />
+    <Sheet title={params.stopId ? 'Add to this pin' : planned ? 'Want to go' : tripId ? 'Add stop' : 'Drop a pin'} onClose={() => leave()}>
+      {params.stopId ? (
+        <Body>{existing ? `Adding to "${existing.title}". Your note and photos join the ones already there.` : 'Loading the pin…'}</Body>
+      ) : (
+        <>
+          {planned ? (
+            <PlaceSearch
+              onPick={(r) => {
+                setCoords({ lat: r.lat, lng: r.lng });
+                setWhere('idle');
+                if (!title.trim()) setTitle(r.name);
+                if (r.category) setCategory(r.category);
+              }}
+            />
+          ) : null}
+          <Field label={planned ? 'Place name' : 'Place name'} value={title} onChangeText={setTitle} autoCapitalize="words" returnKeyType="next" />
+        </>
+      )}
       <TextArea label="Note" value={note} onChangeText={setNote} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {categories.map((k) => (
-          <Chip key={k.key} label={k.label} icon={k.icon} on={category === k.key} onPress={() => setCategory(k.key)} />
-        ))}
-      </View>
+      {params.stopId ? null : (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {categories.map((k) => (
+              <Chip key={k.key} label={k.label} icon={k.icon} color={k.color} on={category === k.key} onPress={() => setCategory(k.key)} />
+            ))}
+          </View>
+          <Chip label="Want to go (not visited yet)" icon="flag" on={planned} onPress={() => setPlanned((v) => !v)} />
+          {coords && !planned ? (
+            <NearbyCard
+              compact
+              lat={coords.lat}
+              lng={coords.lng}
+              actionLabel="Use as this stop's name"
+              onPick={(pl) => {
+                setTitle(pl.name);
+                setCategory(pl.group === 'stay' ? 'stay' : pl.group === 'food' ? 'food' : 'culture');
+              }}
+            />
+          ) : null}
+        </>
+      )}
 
       <View style={{ gap: 10 }}>
         <Body dim style={{ fontSize: 14, lineHeight: 19 }}>Up to 4 photos or videos. Videos can be 30 seconds.</Body>
@@ -144,19 +221,19 @@ export default function AddStop() {
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {params.stopId ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <MaterialIcons name="my-location" size={20} color={coords ? c.link : c.onSheetVariant} />
         <Text style={{ flex: 1, color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 15 }}>{whereText}</Text>
         {where !== 'busy' ? <ActionButton label={coords ? 'Update' : 'Use my location'} icon={coords ? 'refresh' : 'gps-fixed'} variant="glass" small onPress={locate} /> : null}
-      </View>
+      </View>}
 
       {error ? (
         <Text accessibilityLiveRegion="polite" style={{ color: c.error, fontFamily: fonts.body, fontSize: 15 }}>
           {error}
         </Text>
       ) : null}
-      {!tripId ? <Body dim>You need a trip before you can add stops.</Body> : null}
-      <ActionButton label="Save stop" icon="check" busy={saving} onPress={save} />
+      {!tripId && !params.stopId ? <Body dim>You're not on a trip, so this pin is saved to your own map. Only you can see it.</Body> : null}
+      <ActionButton label={params.stopId ? 'Save to pin' : planned ? 'Save to my plan' : tripId ? 'Save stop' : 'Save pin'} icon="check" busy={saving} onPress={save} />
     </Sheet>
   );
 }

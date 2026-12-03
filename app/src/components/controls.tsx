@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, TextInputProps, View } f
 import { MaterialIcons } from '@expo/vector-icons';
 import Animated, { FadeInDown, LinearTransition, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fonts, useColors } from '../theme';
+import { fonts, useColors, useShape } from '../theme';
 
 const ease = { duration: 160 };
 
@@ -22,6 +22,7 @@ export const Field = forwardRef<InputRef, FieldProps>(function Field(
   ref,
 ) {
   const c = useColors();
+  const shape = useShape();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(!!secureToggle);
   const floated = focused || !!value;
@@ -40,7 +41,7 @@ export const Field = forwardRef<InputRef, FieldProps>(function Field(
 
   return (
     <Animated.View layout={LinearTransition.duration(200).reduceMotion(ReduceMotion.System)}>
-      <View style={{ height: 60, borderRadius: 12, backgroundColor: c.field, overflow: 'hidden' }}>
+      <View style={{ height: 60, borderRadius: shape.field, backgroundColor: c.field, overflow: 'hidden' }}>
         <TextInput
           ref={ref}
           value={value}
@@ -116,6 +117,7 @@ function useFocusRing() {
 
 export function FilledButton({ label, onPress, loading }: { label: string; onPress: () => void; loading?: boolean }) {
   const c = useColors();
+  const shape = useShape();
   const ring = useFocusRing();
   return (
     <Pressable
@@ -127,11 +129,11 @@ export function FilledButton({ label, onPress, loading }: { label: string; onPre
       onBlur={ring.onBlur}
       android_ripple={{ color: c.onPrimary + '33' }}
       style={({ pressed }) => ({
-        minHeight: 48,
-        minWidth: 120,
+        minHeight: 54,
+        alignSelf: 'stretch',
         paddingHorizontal: 24,
         paddingVertical: 8,
-        borderRadius: 24,
+        borderRadius: shape.btn,
         backgroundColor: c.primary,
         alignItems: 'center',
         justifyContent: 'center',
@@ -160,7 +162,7 @@ export function TextButton({ label, onPress }: { label: string; onPress: () => v
       style={({ pressed }) => ({
         minHeight: 48,
         paddingHorizontal: 12,
-        marginLeft: -12,
+        alignSelf: 'center',
         borderRadius: 24,
         justifyContent: 'center',
         opacity: pressed ? 0.7 : 1,
@@ -187,7 +189,7 @@ export function Snackbar({ message, onClose }: { message: string | null; onClose
         right: 16,
         bottom: insets.bottom + 16,
         minHeight: 48,
-        borderRadius: 4,
+        borderRadius: 14,
         paddingHorizontal: 16,
         paddingVertical: 12,
         flexDirection: 'row',

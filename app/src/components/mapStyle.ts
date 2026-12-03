@@ -32,6 +32,13 @@ export const style: maplibregl.StyleSpecification = {
   },
   sources: {
     omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '© OpenStreetMap contributors · OpenFreeMap' },
+    sat: {
+      type: 'raster',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    },
     dem: {
       type: 'raster-dem',
       tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
@@ -43,6 +50,7 @@ export const style: maplibregl.StyleSpecification = {
   },
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': '#0e1c20' } },
+    { id: 'satellite', type: 'raster', source: 'sat', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } },
     { id: 'landcover', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: classIn('wood', 'grass', 'farmland'), paint: { 'fill-color': '#12292a', 'fill-opacity': 0.8 } },
     { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#15332f', 'fill-opacity': 0.8 } },
     { id: 'landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: classIn('residential', 'commercial', 'industrial', 'retail'), paint: { 'fill-color': '#132226', 'fill-opacity': 0.7 } },
@@ -87,28 +95,57 @@ const skyOf = (sky: string, horizon: string, fog: string, glow: number) => ({
   'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, glow, 8, glow, 12, 0],
 });
 
-export const MAP = {
-  dark: {
-    bg: '#0F1B14', wood: '#16301F', park: '#1B3A24', landuse: '#13241A', water: '#123A4A',
-    minor: '#2A3B30', tertiary: '#37503F', secondary: '#4A6A52', primary: '#7A9A6A', motorway: '#B9D88A', casing: '#08120C', path: '#7F9A78',
-    low: '#22342A', mid: '#34503C', high: '#587A5C',
-    text: '#C9D8C0', halo: '#08120C', waterText: '#6FA6B8', city: '#F3F1E8', trail: '#7FD6E6',
-    hillShadow: '#000000', hillLight: '#9CBF6B', hillAccent: '#050c07', hill: 0.6,
-    sky: skyOf('#0E2A3F', '#2F6F8F', '#0F1F18', 0.5),
-  },
-  light: {
-    bg: '#F1EAD6', wood: '#D5E3B5', park: '#CCE0A8', landuse: '#EAE1C8', water: '#8ED0F0',
-    minor: '#FFFFFF', tertiary: '#FFFFFF', secondary: '#FFF1CC', primary: '#FFDDA0', motorway: '#FFAE7A', casing: '#D5C9A8', path: '#A99B78',
-    low: '#E3D8BC', mid: '#D2C4A0', high: '#B9A980',
-    text: '#3A4A52', halo: '#FBF6EA', waterText: '#2E7DA6', city: '#1B2A33', trail: '#0A6EA8',
-    hillShadow: '#8A7A5A', hillLight: '#FFFFFF', hillAccent: '#B7A77F', hill: 0.35,
-    sky: skyOf('#1F5FBF', '#5BA8EC', '#C9E2F2', 0.35),
-  },
-} as const;
+export type Tod = 'dawn' | 'day' | 'dusk' | 'night';
+export const TODS: Tod[] = ['dawn', 'day', 'dusk', 'night'];
+// The clock decides when the setting is 'auto'.
+export const todForHour = (h: number): Tod => (h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night');
 
-// Recolour the map for the current mode without reloading any tiles.
-export function paintMap(m: maplibregl.Map, mode: 'dark' | 'light', pin: string) {
-  const k = MAP[mode];
+const night = {
+  bg: '#0B1116', wood: '#12261C', park: '#163222', landuse: '#10191F', water: '#0E3347',
+  minor: '#26343C', tertiary: '#344650', secondary: '#455D68', primary: '#74909A', motorway: '#E6A15A', casing: '#060B0E', path: '#6F8A92',
+  low: '#1D2B33', mid: '#2E434D', high: '#4D6873',
+  text: '#C5D3D6', halo: '#06090B', waterText: '#6FA6B8', city: '#F4F0E8', trail: '#7FD6E6',
+  hillShadow: '#000000', hillLight: '#8FB2BD', hillAccent: '#04090B', hill: 0.6,
+  sky: skyOf('#0A1F33', '#24577A', '#0B1318', 0.5),
+  light: { color: '#9FB4FF', intensity: 0.28, position: [1.4, 210, 60] },
+};
+const day = {
+  bg: '#EFE8D6', wood: '#CFE2B0', park: '#C4DDA2', landuse: '#E8E0C8', water: '#86CBEF',
+  minor: '#FFFFFF', tertiary: '#FFFFFF', secondary: '#FFF1CC', primary: '#FFDDA0', motorway: '#FFAE7A', casing: '#D5C9A8', path: '#A99B78',
+  low: '#E3D8BC', mid: '#D2C4A0', high: '#B9A980',
+  text: '#3A4A52', halo: '#FBF6EA', waterText: '#2E7DA6', city: '#1B2A33', trail: '#0A6EA8',
+  hillShadow: '#8A7A5A', hillLight: '#FFFFFF', hillAccent: '#B7A77F', hill: 0.35,
+  sky: skyOf('#1F5FBF', '#6DB1EE', '#CFE6F5', 0.35),
+  light: { color: '#FFFFFF', intensity: 0.4, position: [1.4, 210, 40] },
+};
+// Soft peach light, long cool shadows, a pink horizon.
+const dawn = {
+  ...day,
+  bg: '#EBDACB', wood: '#CDD9B2', park: '#C3D4A6', landuse: '#E6D6C3', water: '#9FC6DA',
+  minor: '#FFF7F0', tertiary: '#FFF7F0', secondary: '#FFE6D0', primary: '#FFCFA8', motorway: '#FF9E7A', casing: '#D6BFA9', path: '#A8917A',
+  low: '#DEC7B6', mid: '#CDB09E', high: '#B39682',
+  text: '#4A3A3A', halo: '#FBEFE6', waterText: '#4D7C99', city: '#2A2230', trail: '#B64A2E',
+  hillShadow: '#7A5E55', hillLight: '#FFE0C4', hillAccent: '#A98B7B', hill: 0.5,
+  sky: skyOf('#6C98D2', '#F7B79A', '#F3D9C6', 0.4),
+  light: { color: '#FFC9A0', intensity: 0.45, position: [1.4, 95, 78] },
+};
+// Low orange sun over a deep blue sky; the ground dims down.
+const dusk = {
+  ...night,
+  bg: '#1D2125', wood: '#29382C', park: '#2F402F', landuse: '#23262B', water: '#1B3A52',
+  minor: '#403F45', tertiary: '#524F55', secondary: '#665F62', primary: '#957F73', motorway: '#F0A060', casing: '#121214', path: '#8A766B',
+  low: '#34363E', mid: '#4D4B54', high: '#7A6A68',
+  text: '#EBD7C4', halo: '#161416', waterText: '#8DB0C6', city: '#FFE4C8', trail: '#FFB070',
+  hillShadow: '#0A0608', hillLight: '#F0A060', hillAccent: '#1C1214', hill: 0.55,
+  sky: skyOf('#26406E', '#F08A4B', '#3A2B34', 0.55),
+  light: { color: '#FF9A5A', intensity: 0.5, position: [1.4, 275, 80] },
+};
+
+export const MAP = { dawn, day, dusk, night } as const;
+
+// Recolour the map for the time of day without reloading any tiles.
+export function paintMap(m: maplibregl.Map, tod: Tod, pin: string) {
+  const k = MAP[tod];
   const paint = (id: string, prop: string, value: unknown) => {
     if (m.getLayer(id)) m.setPaintProperty(id, prop, value);
   };
@@ -142,5 +179,33 @@ export function paintMap(m: maplibregl.Map, mode: 'dark' | 'light', pin: string)
   paint('tracks-casing', 'line-color', k.halo);
   paint('me-acc-fill', 'fill-color', pin);
   m.setSky(k.sky as maplibregl.SkySpecification);
+  m.setLight({ anchor: 'viewport', color: k.light.color, intensity: k.light.intensity, position: k.light.position as [number, number, number] });
 }
 
+
+// Map style choice: terrain (the default relief), minimal (clean streets, no 3D) or satellite imagery.
+const LAND = ['landcover', 'park', 'landuse', 'water', 'waterway'];
+const ROAD_IDS = ['minor', 'tertiary', 'secondary', 'primary', 'motorway'].flatMap((id) => [`${id}-casing`, `${id}-road`]);
+export function applyMapStyle(m: maplibregl.Map, kind: 'minimal' | 'terrain' | 'satellite', buildings: boolean) {
+  const vis = (id: string, on: boolean) => {
+    if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  };
+  const sat = kind === 'satellite';
+  vis('satellite', sat);
+  LAND.forEach((id) => vis(id, !sat));
+  ROAD_IDS.forEach((id) => vis(id, !sat));
+  vis('hills', kind === 'terrain');
+  vis('path', !sat);
+  vis('buildings', buildings && kind !== 'minimal');
+  vis('place-small', kind !== 'minimal');
+  vis('water-names', !sat && kind !== 'minimal');
+  // Labels sit on imagery, so they go white with a dark halo there.
+  if (sat) {
+    ['road-names', 'place-small', 'place-city'].forEach((id) => {
+      if (m.getLayer(id)) {
+        m.setPaintProperty(id, 'text-color', '#FFFFFF');
+        m.setPaintProperty(id, 'text-halo-color', '#0B0F12');
+      }
+    });
+  }
+}

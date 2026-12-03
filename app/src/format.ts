@@ -1,4 +1,12 @@
+import { getSettings } from './settings';
+
 const DAY = 86_400_000;
+
+// Distances are stored in kilometres and shown in the unit the traveller chose.
+export const distance = (km: number, decimals = 0) => {
+  const mi = getSettings().units === 'mi';
+  return { value: (mi ? km * 0.621371 : km).toFixed(decimals), unit: mi ? 'mi' : 'km' };
+};
 
 export const dayNumber = (start: string, now = new Date()) =>
   Math.max(1, Math.floor((now.getTime() - new Date(start + 'T00:00:00').getTime()) / DAY) + 1);

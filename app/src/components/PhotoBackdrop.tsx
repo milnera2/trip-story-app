@@ -1,58 +1,66 @@
 import { memo, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { photos } from '../photos';
 
-const HOLD_MS = 3000;
-const FADE_MS = 1000;
+export const SLIDE_HOLD_MS = 5200;
+const FADE_MS = 1200;
 
-function Slide({ source, active, still }: { source: number; active: boolean; still: boolean }) {
-  const opacity = useSharedValue(active ? 1 : 0);
+function Slide({ source, still }: { source: number; still: boolean }) {
+  const opacity = useSharedValue(still ? 1 : 0);
   const zoom = useSharedValue(1);
-
   useEffect(() => {
-    if (active) {
-      opacity.value = withTiming(1, { duration: still ? 0 : FADE_MS });
-      zoom.value = still ? 1 : withTiming(1.08, { duration: HOLD_MS + FADE_MS * 2, easing: Easing.linear });
-    } else {
-      // Stay put until the next photo has fully faded in on top, then reset.
-      opacity.value = withDelay(FADE_MS + 100, withTiming(0, { duration: 0 }));
-      zoom.value = withDelay(FADE_MS + 100, withTiming(1, { duration: 0 }));
-    }
-  }, [active, still, opacity, zoom]);
-
+    opacity.value = withTiming(1, { duration: still ? 0 : FADE_MS });
+    if (!still) zoom.value = withTiming(1.1, { duration: SLIDE_HOLD_MS + FADE_MS * 2, easing: Easing.linear });
+  }, [still, opacity, zoom]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scale: zoom.value }] }));
-  return <Animated.Image source={source} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', zIndex: active ? 2 : 1 }, style]} />;
+  return <Animated.Image source={source} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }, style]} />;
 }
 
-// Full-screen photos that crossfade, with a slow zoom. Still when reduced motion is on.
-function PhotoBackdropBase() {
+// Full-screen photos that crossfade, with a slow zoom. Only the frame on screen and the one under it
+// are mounted, so a long slideshow stays light. Still when reduced motion is on.
+function PhotoBackdropBase({ onIndex }: { onIndex?: (i: number) => void }) {
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
+  const [prev, setPrev] = useState<number | null>(null);
+
+  useEffect(() => {
+    onIndex?.(index);
+  }, [index, onIndex]);
 
   useEffect(() => {
     if (reduceMotion || photos.length < 2) return;
-    const id = setInterval(() => setIndex((i) => (i + 1) % photos.length), HOLD_MS);
+    const id = setInterval(() => {
+      setIndex((i) => {
+        setPrev(i);
+        return (i + 1) % photos.length;
+      });
+    }, SLIDE_HOLD_MS);
     return () => clearInterval(id);
   }, [reduceMotion]);
 
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0F1B14' }]} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      {photos.map((p, i) => (
-        <Slide key={i} source={p} active={i === index} still={!!reduceMotion} />
-      ))}
-      {/* darkens the top and bottom so the text stays readable on bright photos */}
-      <Svg style={[StyleSheet.absoluteFill, { zIndex: 3 }]} width="100%" height="100%" preserveAspectRatio="none">
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0C1013' }]} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {prev !== null && prev !== index ? <Slide key={`p${prev}`} source={photos[prev]} still />: null}
+      <Slide key={`c${index}`} source={photos[index]} still={!!reduceMotion} />
+      {/* Left-to-right scrim keeps the headline readable; the right side stays dark enough for the form. */}
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
         <Defs>
-          <LinearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
-            <Stop offset="0.35" stopColor="#000" stopOpacity={0.12} />
-            <Stop offset="0.6" stopColor="#000" stopOpacity={0.2} />
-            <Stop offset="1" stopColor="#000" stopOpacity={0.6} />
+          <LinearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor="#05080A" stopOpacity={0.78} />
+            <Stop offset="0.5" stopColor="#05080A" stopOpacity={0.3} />
+            <Stop offset="1" stopColor="#05080A" stopOpacity={0.72} />
+          </LinearGradient>
+          <LinearGradient id="vert" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#05080A" stopOpacity={0.5} />
+            <Stop offset="0.3" stopColor="#05080A" stopOpacity={0} />
+            <Stop offset="0.7" stopColor="#05080A" stopOpacity={0.05} />
+            <Stop offset="1" stopColor="#05080A" stopOpacity={0.7} />
           </LinearGradient>
         </Defs>
-        <Rect x={0} y={0} width="100%" height="100%" fill="url(#shade)" />
+        <Rect x={0} y={0} width="100%" height="100%" fill="url(#side)" />
+        <Rect x={0} y={0} width="100%" height="100%" fill="url(#vert)" />
       </Svg>
     </View>
   );

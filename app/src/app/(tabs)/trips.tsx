@@ -9,6 +9,7 @@ import { TAB_BAR_HEIGHT } from '../../components/TabBar';
 import { ActionButton, Body, Chip, EmptyState, Heading, SearchField } from '../../components/ui';
 import { plural } from '../../format';
 import { useTrips } from '../../store';
+import { categories, tagsOf } from '../../categories';
 import { PAGE_SIZE, SEARCH_FROM, TripFilter, TripSort, listTrips } from '../../tripList';
 import { useColors } from '../../theme';
 
@@ -23,15 +24,17 @@ export default function TripsTab() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<TripFilter>('all');
   const [sort, setSort] = useState<TripSort>('newest');
+  const [types, setTypes] = useState<string[]>([]);
   const [pages, setPages] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
 
-  const list = useMemo(() => listTrips(trips, pinned, { query, filter, sort }), [trips, pinned, query, filter, sort]);
+  const list = useMemo(() => listTrips(trips, pinned, { query, filter, sort, types }), [trips, pinned, query, filter, sort, types]);
   const shown = list.slice(0, pages * PAGE_SIZE);
   const long = trips.length >= SEARCH_FROM;
-  const narrowed = query.trim() !== '' || filter !== 'all';
+  const narrowed = query.trim() !== '' || filter !== 'all' || types.length > 0;
+  const usedTypes = useMemo(() => categories.filter((k) => trips.some((t) => tagsOf(t).includes(k.key))), [trips]);
   // Back to the first page whenever the search, filter or order changes.
-  useEffect(() => setPages(1), [query, filter, sort]);
+  useEffect(() => setPages(1), [query, filter, sort, types]);
 
   const counts = useMemo(
     () => ({
@@ -52,6 +55,13 @@ export default function TripsTab() {
         </View>
         <ActionButton label="New trip" icon="add" small onPress={() => router.push('/new-trip')} />
       </View>
+      {usedTypes.length > 0 ? (
+        <View accessibilityLabel="Filter trips by type" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {usedTypes.map((k) => (
+            <Chip key={k.key} label={k.label} icon={k.icon} color={k.color} on={types.includes(k.key)} onPress={() => setTypes((p) => (p.includes(k.key) ? p.filter((x) => x !== k.key) : [...p, k.key]))} />
+          ))}
+        </View>
+      ) : null}
       {long ? (
         <>
           <SearchField label="Search trips" placeholder="Search by name or place" value={query} onChangeText={setQuery} />
@@ -90,7 +100,7 @@ export default function TripsTab() {
         icon="search-off"
         title="No trips match"
         body="Try a different word, or clear the filters."
-        action={<ActionButton label="Clear filters" icon="close" variant="glass" onPress={() => { setQuery(''); setFilter('all'); }} />}
+        action={<ActionButton label="Clear filters" icon="close" variant="glass" onPress={() => { setQuery(''); setFilter('all'); setTypes([]); }} />}
       />
     </Glass>
   );
