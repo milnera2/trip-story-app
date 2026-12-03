@@ -15,6 +15,7 @@ import { distance } from '../../format';
 import type { Recap } from '../../database.types';
 import { ForceMode, colorsFor, fonts } from '../../theme';
 import { useSettings } from '../../settings';
+import { replayTimer } from '../../analytics';
 
 // Count a number up from zero while its card is on screen.
 function useCountUp(target: number, run: boolean, ms = 1400) {
@@ -77,6 +78,14 @@ function Recap() {
       live = false;
     };
   }, [id]);
+
+  // Watch time for the admin panel starts once the recap has loaded and ends when the screen closes.
+  useEffect(() => {
+    if (!recap) return;
+    const watched = replayTimer('recap');
+    watched.start();
+    return () => watched.stop();
+  }, [recap]);
 
   const count = 8;
   const at = useRef(0);

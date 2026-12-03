@@ -16,6 +16,7 @@ import { NearbyCard, Place } from './NearbyCard';
 import { PlaceSearch } from './PlaceSearch';
 import { Tod, applyMapStyle, paintMap, style, todForHour } from './mapStyle';
 import { categories, categoryColor, categoryIcon } from '../categories';
+import { replayTimer } from '../analytics';
 import type { MapStop, TripMapProps } from './TripMap.types';
 
 export type { MapStop, TripMapProps } from './TripMap.types';
@@ -149,6 +150,8 @@ export function TripMap(props: TripMapProps) {
   nearbyRef.current = nearbyAt;
   const insets = useSafeAreaInsets();
   const rp = useRef({ active: false, pts: [] as [number, number][], cum: [] as number[], total: 0, t: 0, playing: true, speed: 1, raf: 0, bearing: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, zoom: 14 });
+  // Watch time for the admin panel: from Play until the flyover ends, is closed, or the map goes away.
+  const watched = useRef(replayTimer('flyover')).current;
   // Player state read by the animation loop.
   const me = useRef({
     target: null as [number, number] | null,
@@ -742,6 +745,7 @@ export function TripMap(props: TripMapProps) {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(rp.current.raf);
       clearTimeout(rp.current.timer);
+      watched.stop();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -844,6 +848,7 @@ export function TripMap(props: TripMapProps) {
     cancelAnimationFrame(r.raf);
     clearTimeout(r.timer);
     r.active = false;
+    watched.stop();
     const m = map.current;
     if (m && ready.current) {
       (m.getSource('replay-line') as maplibregl.GeoJSONSource | undefined)?.setData(emptyLine);
@@ -878,6 +883,7 @@ export function TripMap(props: TripMapProps) {
     r.playing = true;
     r.speed = 1;
     r.active = true;
+    watched.start();
     setFollow(false);
     setSuggestion(null);
     setSide('none');
@@ -921,7 +927,10 @@ export function TripMap(props: TripMapProps) {
         const b = new maplibregl.LngLatBounds();
         r.pts.forEach((q) => b.extend(q));
         m.easeTo({ center: b.getCenter(), zoom: 1.7, pitch: 0, bearing: 0, duration: reduced() ? 0 : 3600 });
-        r.timer = setTimeout(() => setReplayUi((u) => (u ? { ...u, phase: 'done' } : u)), reduced() ? 50 : 3700);
+        r.timer = setTimeout(() => {
+          watched.stop();
+          setReplayUi((u) => (u ? { ...u, phase: 'done' } : u));
+        }, reduced() ? 50 : 3700);
         return;
       }
       r.raf = requestAnimationFrame(tick);

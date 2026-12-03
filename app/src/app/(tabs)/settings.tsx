@@ -416,6 +416,8 @@ export default function SettingsTab() {
             </View>
             {msg('help')}
           </View>
+
+          <ActionButton label="Admin panel" icon="admin-panel-settings" variant="glass" onPress={() => router.push('/admin')} style={{ alignSelf: 'center' }} />
         </View>
       </ScrollView>
     </View>
