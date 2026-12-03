@@ -5,7 +5,7 @@ type Mode = 'dark' | 'light';
 
 // Accent families the traveller can pick in Settings. Each carries its own second colour.
 export const PALETTES: Record<PaletteKey, { label: string; accent: string; on: string; linkDark: string; linkLight: string; second: string; secondLight: string }> = {
-  coral: { label: 'Coral', accent: '#FF5C3A', on: '#2A0A02', linkDark: '#FF8F75', linkLight: '#C2381A', second: '#3FD0C0', secondLight: '#0B7A75' },
+  coral: { label: 'Orange', accent: '#FFA840', on: '#2A1600', linkDark: '#FFC27A', linkLight: '#9A5200', second: '#3FD0C0', secondLight: '#0B7A75' },
   ocean: { label: 'Ocean', accent: '#2FA8F0', on: '#041E30', linkDark: '#7CCBF7', linkLight: '#0B6AA3', second: '#FFB454', secondLight: '#B66A08' },
   moss: { label: 'Moss', accent: '#6CC070', on: '#08200C', linkDark: '#9BE0A0', linkLight: '#2C7A33', second: '#FF9E66', secondLight: '#B4531B' },
   sun: { label: 'Sun', accent: '#F5B61E', on: '#2A1D00', linkDark: '#FFD065', linkLight: '#8F6500', second: '#4FB6E8', secondLight: '#0B6AA3' },
