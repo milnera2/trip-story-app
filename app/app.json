@@ -27,7 +27,7 @@
       "favicon": "./assets/favicon.png"
     },
     "experiments": {
-      "baseUrl": "/waystory"
+      "baseUrl": "/trip-story-app/waystory"
     }
   }
 }
