@@ -104,7 +104,7 @@ export function TripMap(props: TripMapProps) {
       <View style={{ flex: 1, backgroundColor: c.page, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
         <Text style={{ color: c.ink, fontFamily: fonts.title, fontSize: 20, textAlign: 'center' }}>The map could not load</Text>
         <Text style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 15, textAlign: 'center' }}>Check your connection and try again.</Text>
-        <Pressable accessibilityRole="button" onPress={() => { setFailed(false); setReady(false); }} style={{ minHeight: 48, paddingHorizontal: 20, borderRadius: 24, backgroundColor: c.accent, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" onPress={() => { setFailed(false); setReady(false); }} style={{ minHeight: 48, paddingHorizontal: 20, borderRadius: 24, ...c.accentFill, justifyContent: 'center' }}>
           <Text style={{ color: c.onAccent, fontFamily: fonts.body, fontSize: 16 }}>Try again</Text>
         </Pressable>
       </View>

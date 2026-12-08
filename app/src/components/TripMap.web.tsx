@@ -16,6 +16,7 @@ import { NearbyCard, Place } from './NearbyCard';
 import { PlaceSearch } from './PlaceSearch';
 import { Tod, applyMapStyle, paintMap, style, todForHour } from './mapStyle';
 import { categories, categoryColor, categoryIcon } from '../categories';
+import { replayTimer } from '../analytics';
 import type { MapStop, TripMapProps } from './TripMap.types';
 
 export type { MapStop, TripMapProps } from './TripMap.types';
@@ -149,6 +150,8 @@ export function TripMap(props: TripMapProps) {
   nearbyRef.current = nearbyAt;
   const insets = useSafeAreaInsets();
   const rp = useRef({ active: false, pts: [] as [number, number][], cum: [] as number[], total: 0, t: 0, playing: true, speed: 1, raf: 0, bearing: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, zoom: 14 });
+  // Watch time for the admin panel: from Play until the flyover ends, is closed, or the map goes away.
+  const watched = useRef(replayTimer('flyover')).current;
   // Player state read by the animation loop.
   const me = useRef({
     target: null as [number, number] | null,
@@ -742,6 +745,7 @@ export function TripMap(props: TripMapProps) {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(rp.current.raf);
       clearTimeout(rp.current.timer);
+      watched.stop();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -844,6 +848,7 @@ export function TripMap(props: TripMapProps) {
     cancelAnimationFrame(r.raf);
     clearTimeout(r.timer);
     r.active = false;
+    watched.stop();
     const m = map.current;
     if (m && ready.current) {
       (m.getSource('replay-line') as maplibregl.GeoJSONSource | undefined)?.setData(emptyLine);
@@ -878,6 +883,7 @@ export function TripMap(props: TripMapProps) {
     r.playing = true;
     r.speed = 1;
     r.active = true;
+    watched.start();
     setFollow(false);
     setSuggestion(null);
     setSide('none');
@@ -921,7 +927,10 @@ export function TripMap(props: TripMapProps) {
         const b = new maplibregl.LngLatBounds();
         r.pts.forEach((q) => b.extend(q));
         m.easeTo({ center: b.getCenter(), zoom: 1.7, pitch: 0, bearing: 0, duration: reduced() ? 0 : 3600 });
-        r.timer = setTimeout(() => setReplayUi((u) => (u ? { ...u, phase: 'done' } : u)), reduced() ? 50 : 3700);
+        r.timer = setTimeout(() => {
+          watched.stop();
+          setReplayUi((u) => (u ? { ...u, phase: 'done' } : u));
+        }, reduced() ? 50 : 3700);
         return;
       }
       r.raf = requestAnimationFrame(tick);
@@ -1044,7 +1053,7 @@ export function TripMap(props: TripMapProps) {
             onPress={switchView}
           />
           {onNewTrip ? <TileButton label="New trip" icon="add-road" onPress={onNewTrip} /> : null}
-          {onLongPress ? <TileButton label="Drop pin" icon="add-location-alt" tone="accent" onPress={dropPin} /> : null}
+          {onLongPress ? <TileButton label="Drop pin" icon="add-location-alt" tone="white" onPress={dropPin} /> : null}
         </View>
         {hint ? (
           <View style={{ maxWidth: 300, paddingVertical: 8, paddingLeft: 14, paddingRight: 6, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.glassSolid, borderWidth: 1, borderColor: c.glassEdge }}>
@@ -1065,7 +1074,7 @@ export function TripMap(props: TripMapProps) {
           accessibilityLabel={side === 'left' ? 'Close explore panel' : 'Open explore panel: nearby places and trip types'}
           accessibilityState={{ expanded: side === 'left' }}
           onPress={toggleLeft}
-          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: side === 'left' || typeFilter.length ? c.accent : c.glassSolid, borderWidth: 1, borderColor: c.glassEdge, boxShadow: c.liftSmall, transform: [{ scale: hovered ? 1.06 : 1 }], transitionProperty: 'transform', transitionDuration: '140ms' }) as object}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', ...(side === 'left' || typeFilter.length ? c.accentFill : { backgroundColor: c.glassSolid }), borderWidth: 1, borderColor: c.glassEdge, boxShadow: c.liftSmall, transform: [{ scale: hovered ? 1.06 : 1 }], transitionProperty: 'transform', transitionDuration: '140ms' }) as object}
         >
           <MaterialIcons name="travel-explore" size={24} color={side === 'left' || typeFilter.length ? c.onAccent : c.ink} />
         </Pressable>
@@ -1076,7 +1085,7 @@ export function TripMap(props: TripMapProps) {
           accessibilityLabel={side === 'right' ? 'Close map tools' : 'Open map tools: time of day, map style, replay'}
           accessibilityState={{ expanded: side === 'right' }}
           onPress={toggleRight}
-          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: side === 'right' ? c.accent : c.glassSolid, borderWidth: 1, borderColor: c.glassEdge, boxShadow: c.liftSmall, transform: [{ scale: hovered ? 1.06 : 1 }], transitionProperty: 'transform', transitionDuration: '140ms' }) as object}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', ...(side === 'right' ? c.accentFill : { backgroundColor: c.glassSolid }), borderWidth: 1, borderColor: c.glassEdge, boxShadow: c.liftSmall, transform: [{ scale: hovered ? 1.06 : 1 }], transitionProperty: 'transform', transitionDuration: '140ms' }) as object}
         >
           <MaterialIcons name="tune" size={24} color={side === 'right' ? c.onAccent : c.ink} />
         </Pressable>
@@ -1130,7 +1139,7 @@ export function TripMap(props: TripMapProps) {
                             setSuggestion(null);
                             setSide('none');
                           }}
-                          style={{ flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}
+                          style={{ flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}
                         >
                           <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 14 }}>Drop a pin here</Text>
                         </Pressable>
@@ -1260,7 +1269,7 @@ export function TripMap(props: TripMapProps) {
             <View style={{ gap: 8 }}>
               <Text style={{ color: c.link, fontFamily: fonts.label, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' }}>Trip replay</Text>
               <Text style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 14 }}>A camera flyover along your recorded path, from the globe to the street and back.</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Replay the trip as a flyover" onPress={startReplay} style={{ minHeight: 48, borderRadius: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Replay the trip as a flyover" onPress={startReplay} style={{ minHeight: 48, borderRadius: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}>
                 <MaterialIcons name="movie" size={22} color={c.onAccent} />
                 <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 16 }}>Play replay</Text>
               </Pressable>
@@ -1279,7 +1288,7 @@ export function TripMap(props: TripMapProps) {
                   <Text accessibilityLiveRegion="polite" style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 14 }}>Drag the pin to the exact spot, then save it.</Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Pressable accessibilityRole="button" onPress={saveDraft} style={{ flex: 1, minHeight: 46, borderRadius: 14, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
+                  <Pressable accessibilityRole="button" onPress={saveDraft} style={{ flex: 1, minHeight: 46, borderRadius: 14, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}>
                     <MaterialIcons name="check" size={20} color={c.onAccent} />
                     <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 15 }}>Save pin here</Text>
                   </Pressable>
@@ -1312,7 +1321,7 @@ export function TripMap(props: TripMapProps) {
               </View>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                 {replayUi.phase === 'done' ? (
-                  <Pressable accessibilityRole="button" onPress={replayAgain} style={{ flex: 1, minHeight: 42, borderRadius: 12, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
+                  <Pressable accessibilityRole="button" onPress={replayAgain} style={{ flex: 1, minHeight: 42, borderRadius: 12, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}>
                     <MaterialIcons name="replay" size={20} color={c.onAccent} />
                     <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 14 }}>Play again</Text>
                   </Pressable>
@@ -1325,7 +1334,7 @@ export function TripMap(props: TripMapProps) {
                         rp.current.playing = !rp.current.playing;
                         setReplayUi((u) => (u ? { ...u, playing: rp.current.playing } : u));
                       }}
-                      style={{ width: 46, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}
+                      style={{ width: 46, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}
                     >
                       <MaterialIcons name={replayUi.playing ? 'pause' : 'play-arrow'} size={24} color={c.onAccent} />
                     </Pressable>

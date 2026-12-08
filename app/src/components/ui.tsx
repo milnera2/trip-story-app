@@ -44,7 +44,7 @@ export function ActionButton({ label, onPress, icon, variant = 'primary', small,
           gap: 8,
           borderWidth: 1,
           borderColor: primary ? 'rgba(255,255,255,0.18)' : c.tonalEdge,
-          backgroundColor: bg,
+          ...(primary && !solid ? c.accentFill : { backgroundColor: bg }),
           boxShadow: primary && !pressed ? `0 10px 22px ${solid ? 'rgba(0,0,0,0.25)' : c.accentGlow}` : '0 1px 2px rgba(0,0,0,0.12)',
           transform: [{ translateY: pressed ? 1 : hovered ? -2 : 0 }, { scale: pressed ? 0.98 : 1 }],
           opacity: disabled ? 0.5 : 1,
@@ -67,7 +67,7 @@ export function TileButton({ label, icon, onPress, tone = 'tonal', width = 64, h
   label: string;
   icon: IconName;
   onPress: () => void;
-  tone?: 'tonal' | 'accent' | 'danger' | 'on' | 'go';
+  tone?: 'tonal' | 'accent' | 'white' | 'danger' | 'on' | 'go';
   width?: number;
   height?: number;
   a11y?: string;
@@ -78,6 +78,7 @@ export function TileButton({ label, icon, onPress, tone = 'tonal', width = 64, h
   const look = {
     tonal: { bg: c.glassSolid, edge: c.glassEdge, ink: c.ink },
     accent: { bg: c.accent, edge: 'rgba(255,255,255,0.2)', ink: c.onAccent },
+    white: { bg: '#FFFFFF', edge: 'rgba(0,0,0,0.08)', ink: '#10161C' },
     danger: { bg: '#D93025', edge: 'rgba(255,255,255,0.2)', ink: '#FFFFFF' },
     go: { bg: '#2E9E4F', edge: 'rgba(255,255,255,0.2)', ink: '#FFFFFF' },
     on: { bg: c.teal, edge: c.tealEdge, ink: '#06231D' },
@@ -97,7 +98,7 @@ export function TileButton({ label, icon, onPress, tone = 'tonal', width = 64, h
           gap: 2,
           borderWidth: 1,
           borderColor: look.edge,
-          backgroundColor: look.bg,
+          ...(tone === 'accent' ? c.accentFill : { backgroundColor: look.bg }),
           boxShadow: tone === 'accent' ? `0 10px 20px ${c.accentGlow}` : c.liftSmall,
           transform: [{ translateY: pressed ? 1 : hovered ? -2 : 0 }, { scale: pressed ? 0.97 : 1 }],
           transitionProperty: 'transform, box-shadow',
@@ -164,12 +165,13 @@ export function Chip({ label, icon, on, onPress, color }: { label: string; icon:
           gap: 6,
           borderWidth: 1.5,
           borderColor: on ? tint : c.tonalEdge,
-          backgroundColor: on ? tint : c.tonal,
+          // A chip with its own colour (a trip type) keeps it; the rest take the palette fill.
+          ...(on && !color ? c.accentFill : { backgroundColor: on ? tint : c.tonal }),
         }) as object
       }
     >
-      <MaterialIcons name={on ? 'check' : icon} size={18} color={on ? '#0B0F12' : color ?? c.onSheetVariant} />
-      <Text style={{ color: on ? '#0B0F12' : c.onSheet, fontFamily: fonts.label, fontSize: 15 }}>{label}</Text>
+      <MaterialIcons name={on ? 'check' : icon} size={18} color={on ? (color ? '#0B0F12' : c.onAccent) : color ?? c.onSheetVariant} />
+      <Text style={{ color: on ? (color ? '#0B0F12' : c.onAccent) : c.onSheet, fontFamily: fonts.label, fontSize: 15 }}>{label}</Text>
     </Pressable>
   );
 }
