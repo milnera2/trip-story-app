@@ -1053,7 +1053,7 @@ export function TripMap(props: TripMapProps) {
             onPress={switchView}
           />
           {onNewTrip ? <TileButton label="New trip" icon="add-road" onPress={onNewTrip} /> : null}
-          {onLongPress ? <TileButton label="Drop pin" icon="add-location-alt" tone="accent" onPress={dropPin} /> : null}
+          {onLongPress ? <TileButton label="Drop pin" icon="add-location-alt" tone="white" onPress={dropPin} /> : null}
         </View>
         {hint ? (
           <View style={{ maxWidth: 300, paddingVertical: 8, paddingLeft: 14, paddingRight: 6, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.glassSolid, borderWidth: 1, borderColor: c.glassEdge }}>
@@ -1074,7 +1074,7 @@ export function TripMap(props: TripMapProps) {
           accessibilityLabel={side === 'left' ? 'Close explore panel' : 'Open explore panel: nearby places and trip types'}
           accessibilityState={{ expanded: side === 'left' }}
           onPress={toggleLeft}
-          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: side === 'left' || typeFilter.length ? c.accent : c.glassSolid, borderWidth: 1, borderColor: c.glassEdge, boxShadow: c.liftSmall, transform: [{ scale: hovered ? 1.06 : 1 }], transitionProperty: 'transform', transitionDuration: '140ms' }) as object}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', ...(side === 'left' || typeFilter.length ? c.accentFill : { backgroundColor: c.glassSolid }), borderWidth: 1, borderColor: c.glassEdge, boxShadow: c.liftSmall, transform: [{ scale: hovered ? 1.06 : 1 }], transitionProperty: 'transform', transitionDuration: '140ms' }) as object}
         >
           <MaterialIcons name="travel-explore" size={24} color={side === 'left' || typeFilter.length ? c.onAccent : c.ink} />
         </Pressable>
@@ -1085,7 +1085,7 @@ export function TripMap(props: TripMapProps) {
           accessibilityLabel={side === 'right' ? 'Close map tools' : 'Open map tools: time of day, map style, replay'}
           accessibilityState={{ expanded: side === 'right' }}
           onPress={toggleRight}
-          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: side === 'right' ? c.accent : c.glassSolid, borderWidth: 1, borderColor: c.glassEdge, boxShadow: c.liftSmall, transform: [{ scale: hovered ? 1.06 : 1 }], transitionProperty: 'transform', transitionDuration: '140ms' }) as object}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', ...(side === 'right' ? c.accentFill : { backgroundColor: c.glassSolid }), borderWidth: 1, borderColor: c.glassEdge, boxShadow: c.liftSmall, transform: [{ scale: hovered ? 1.06 : 1 }], transitionProperty: 'transform', transitionDuration: '140ms' }) as object}
         >
           <MaterialIcons name="tune" size={24} color={side === 'right' ? c.onAccent : c.ink} />
         </Pressable>
@@ -1139,7 +1139,7 @@ export function TripMap(props: TripMapProps) {
                             setSuggestion(null);
                             setSide('none');
                           }}
-                          style={{ flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}
+                          style={{ flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}
                         >
                           <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 14 }}>Drop a pin here</Text>
                         </Pressable>
@@ -1269,7 +1269,7 @@ export function TripMap(props: TripMapProps) {
             <View style={{ gap: 8 }}>
               <Text style={{ color: c.link, fontFamily: fonts.label, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' }}>Trip replay</Text>
               <Text style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 14 }}>A camera flyover along your recorded path, from the globe to the street and back.</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Replay the trip as a flyover" onPress={startReplay} style={{ minHeight: 48, borderRadius: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Replay the trip as a flyover" onPress={startReplay} style={{ minHeight: 48, borderRadius: 14, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}>
                 <MaterialIcons name="movie" size={22} color={c.onAccent} />
                 <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 16 }}>Play replay</Text>
               </Pressable>
@@ -1288,7 +1288,7 @@ export function TripMap(props: TripMapProps) {
                   <Text accessibilityLiveRegion="polite" style={{ color: c.onSheetVariant, fontFamily: fonts.body, fontSize: 14 }}>Drag the pin to the exact spot, then save it.</Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Pressable accessibilityRole="button" onPress={saveDraft} style={{ flex: 1, minHeight: 46, borderRadius: 14, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
+                  <Pressable accessibilityRole="button" onPress={saveDraft} style={{ flex: 1, minHeight: 46, borderRadius: 14, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}>
                     <MaterialIcons name="check" size={20} color={c.onAccent} />
                     <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 15 }}>Save pin here</Text>
                   </Pressable>
@@ -1321,7 +1321,7 @@ export function TripMap(props: TripMapProps) {
               </View>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                 {replayUi.phase === 'done' ? (
-                  <Pressable accessibilityRole="button" onPress={replayAgain} style={{ flex: 1, minHeight: 42, borderRadius: 12, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
+                  <Pressable accessibilityRole="button" onPress={replayAgain} style={{ flex: 1, minHeight: 42, borderRadius: 12, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}>
                     <MaterialIcons name="replay" size={20} color={c.onAccent} />
                     <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 14 }}>Play again</Text>
                   </Pressable>
@@ -1334,7 +1334,7 @@ export function TripMap(props: TripMapProps) {
                         rp.current.playing = !rp.current.playing;
                         setReplayUi((u) => (u ? { ...u, playing: rp.current.playing } : u));
                       }}
-                      style={{ width: 46, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}
+                      style={{ width: 46, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}
                     >
                       <MaterialIcons name={replayUi.playing ? 'pause' : 'play-arrow'} size={24} color={c.onAccent} />
                     </Pressable>

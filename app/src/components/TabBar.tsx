@@ -106,7 +106,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: 6,
-                      backgroundColor: on ? c.accent : hovered ? c.chip : 'transparent',
+                      ...(on ? c.accentFill : { backgroundColor: hovered ? c.chip : 'transparent' }),
                       transitionProperty: 'flex-grow, background-color',
                       transitionDuration: '220ms',
                     }) as object

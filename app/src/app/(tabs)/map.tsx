@@ -191,7 +191,7 @@ export default function MapTab() {
                       </Text>
                     </View>
                     {shown.status === 'planned' ? (
-                      <Pressable accessibilityRole="button" accessibilityLabel={`Tick off ${shown.title}`} onPress={() => void tickOff(shown.id)} style={{ minHeight: 40, paddingHorizontal: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.accent }}>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Tick off ${shown.title}`} onPress={() => void tickOff(shown.id)} style={{ minHeight: 40, paddingHorizontal: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 4, ...c.accentFill }}>
                         <MaterialIcons name="check" size={18} color={c.onAccent} />
                         <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 13 }}>I'm here</Text>
                       </Pressable>

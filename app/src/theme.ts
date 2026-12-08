@@ -4,8 +4,9 @@ import { Corners, PaletteKey, effectiveAppearance, useSettings } from './setting
 type Mode = 'dark' | 'light';
 
 // Accent families the traveller can pick in Settings. Each carries its own second colour.
-export const PALETTES: Record<PaletteKey, { label: string; accent: string; on: string; linkDark: string; linkLight: string; second: string; secondLight: string }> = {
-  coral: { label: 'Orange', accent: '#FFA840', on: '#2A1600', linkDark: '#FFC27A', linkLight: '#9A5200', second: '#3FD0C0', secondLight: '#0B7A75' },
+// A palette with `fill` paints its filled buttons with that background image; text, links and switches keep `accent`.
+export const PALETTES: Record<PaletteKey, { label: string; accent: string; on: string; linkDark: string; linkLight: string; second: string; secondLight: string; fill?: string }> = {
+  coral: { label: 'Cyan', accent: '#48CAE4', on: '#00232B', linkDark: '#8ADFF0', linkLight: '#00708A', second: '#FFA65C', secondLight: '#A84A00' },
   ocean: { label: 'Ocean', accent: '#2FA8F0', on: '#041E30', linkDark: '#7CCBF7', linkLight: '#0B6AA3', second: '#FFB454', secondLight: '#B66A08' },
   moss: { label: 'Moss', accent: '#6CC070', on: '#08200C', linkDark: '#9BE0A0', linkLight: '#2C7A33', second: '#FF9E66', secondLight: '#B4531B' },
   sun: { label: 'Sun', accent: '#F5B61E', on: '#2A1D00', linkDark: '#FFD065', linkLight: '#8F6500', second: '#4FB6E8', secondLight: '#0B6AA3' },
@@ -17,6 +18,9 @@ const rgba = (hex: string, a: number) => {
   const n = Number.parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
+
+const fill = (accent: string, image?: string) =>
+  (image ? { backgroundColor: accent, backgroundImage: image, backgroundSize: 'cover', backgroundPosition: 'center bottom' } : { backgroundColor: accent }) as object;
 
 function build(mode: Mode, key: PaletteKey) {
   const p = PALETTES[key];
@@ -70,6 +74,8 @@ function build(mode: Mode, key: PaletteKey) {
     link,
     accent,
     onAccent,
+    // Spread into a filled button's style in place of backgroundColor: accent.
+    accentFill: fill(accent, p.fill),
     accentLedge: rgba(onAccent, 0.35),
     accentGlow: rgba(accent, 0.32),
     teal: second,

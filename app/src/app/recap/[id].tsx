@@ -426,7 +426,7 @@ function Summary({ title, recap, c, onShare, onDone, note }: { title: string; re
         </View>
       </View>
       <View style={{ gap: 10, marginTop: 18 }}>
-        <Pressable accessibilityRole="button" onPress={onShare} style={{ minHeight: 54, borderRadius: 18, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
+        <Pressable accessibilityRole="button" onPress={onShare} style={{ minHeight: 54, borderRadius: 18, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', ...c.accentFill }}>
           <MaterialIcons name="ios-share" size={22} color={c.onAccent} />
           <Text style={{ color: c.onAccent, fontFamily: fonts.label, fontSize: 17 }}>Share with friends</Text>
         </Pressable>

@@ -134,7 +134,7 @@ export function FilledButton({ label, onPress, loading }: { label: string; onPre
         paddingHorizontal: 24,
         paddingVertical: 8,
         borderRadius: shape.btn,
-        backgroundColor: c.primary,
+        ...c.accentFill,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.88 : 1,
